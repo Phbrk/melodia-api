@@ -5,7 +5,7 @@ Le résultat sort en portée, en MIDI, en MusicXML, en texte ABC ou en tablature
 Il existe aussi en version piano, à deux mains, et les autres pistes entendues restent à côté pour corriger la mélodie.
 
 Pas d'IA et pas de serveur : c'est du calcul classique, en JavaScript, qui tourne dans le navigateur du téléphone.
-L'outil entier pèse 45 ko compressé, sans dépendance, et le son ne quitte pas l'appareil.
+L'outil entier pèse 47 ko compressé, plus 37 ko de polices, sans dépendance, et le son ne quitte pas l'appareil.
 
 ## Essayer
 
@@ -14,6 +14,7 @@ npm start      # http://localhost:8080
 ```
 
 Le micro demande une adresse en `https` ou `localhost`. Les fichiers sont servis tels quels, sans compilation : GitHub Pages suffit.
+Après une première visite, la page marche aussi hors ligne (`sw.js`).
 
 ## L'utiliser dans une autre appli
 
@@ -134,3 +135,4 @@ npm run mesurer -- dossier                # mesure la qualité dessus
 ## Licences tierces
 
 Signes de musique (`js/glyphs.js`) : police Bravura, © Steinberg, [SIL Open Font License 1.1](LICENSE-bravura.txt).
+Polices Orbitron et Rajdhani (`fonts/`) : SIL Open Font License 1.1, textes à côté des fichiers. Le thème est le Cyberpunk de Harpsistant.

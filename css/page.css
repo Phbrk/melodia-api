@@ -1,59 +1,95 @@
+/* Le thème Cyberpunk de Harpsistant : ville de nuit, angles coupés. Le néon est pour les titres ; textes et notes restent sans halo. */
+@font-face { font-family: Orbitron; font-weight: 900; font-display: swap; src: url(../fonts/orbitron-900-latin.woff2) format('woff2'); }
+@font-face { font-family: Rajdhani; font-weight: 500; font-display: swap; src: url(../fonts/rajdhani-500-latin.woff2) format('woff2'); }
+@font-face { font-family: Rajdhani; font-weight: 600 700; font-display: swap; src: url(../fonts/rajdhani-700-latin.woff2) format('woff2'); }
 :root {
-  color-scheme: light dark;
-  --fond: light-dark(#f6f4ee, #17181a);
-  --encre: light-dark(#1d1f22, #eceae4);
-  --doux: light-dark(#62645f, #a5a69f);
-  --trait: light-dark(#d5d2c7, #3a3c3f);
-  --vif: light-dark(#0b6a5b, #58c9b3);
-  --sur-vif: light-dark(#fff, #0d1f1b);
+  color-scheme: dark;
+  --fond: #1a1e2d; --panneau: #252b3e; --encre: #a4b0c8; --doux: #8b97b2; --trait: #46536f; --lien: #dd7ba3;
+  --cyan: #63b3c0; --bord: #4c8f9d; --bouton: #8fbfc9; --jaune: #b9ae5e; --sur-jaune: #20243a;
+  --neon: #fcee0a; --rose: #ff2a6d; --bleu: #00c8d8;
+  --coupe: polygon(0 0, calc(100% - 11px) 0, 100% 11px, 100% 100%, 11px 100%, 0 calc(100% - 11px));
+  --titre: Orbitron, 'Arial Black', sans-serif;
 }
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
-body { margin: 0; background: var(--fond); color: var(--encre); font: 1rem/1.5 system-ui, sans-serif; }
-main { max-width: 56rem; margin: 0 auto; padding: 1.5rem 1rem 4rem; }
-h1 { margin: 0; font-size: 1.75rem; letter-spacing: -.02em; }
-h2 { margin: 2.5rem 0 .5rem; font-size: 1.15rem; }
-header p, #etat, #infos, #aide { margin: .25rem 0 0; color: var(--doux); }
-button, select, .fichier { font: inherit; color: inherit; background: none; border: 1px solid var(--trait); border-radius: .5rem; padding: .6rem .9rem; min-height: 2.75rem; cursor: pointer; }
-button:hover, .fichier:hover { border-color: var(--vif); }
-:focus-visible, .fichier:focus-within { outline: 2px solid var(--vif); outline-offset: 2px; }
-.ecoute { display: grid; justify-items: center; gap: 1rem; padding: 2.5rem 0; text-align: center; }
-#ecouter { position: relative; width: 10rem; height: 10rem; border: 0; border-radius: 50%; background: var(--vif); color: var(--sur-vif); font-size: 1.2rem; }
+body { margin: 0; min-height: 100vh; color: var(--encre); font: 500 18px/1.5 Rajdhani, 'Arial Narrow', sans-serif;
+  background: radial-gradient(ellipse at 100% 30%, #ff2a6d14, #0000 55%), radial-gradient(ellipse at 0 80%, #00f0ff10, #0000 55%) var(--fond); }
+main { max-width: 56rem; margin: 0 auto; padding: 1.25rem 1rem 3rem; }
+header { --ville: calc(max(0px, 50vw - 28rem) + 180px); height: 64px; border-bottom: 2px solid #a89d4c; background: linear-gradient(90deg, #1c1229 var(--ville), #0000 calc(var(--ville) + 60px)), url(../img/ville.svg) var(--ville) 100% no-repeat, linear-gradient(#10111c, #2a1238); }
+header h1 { max-width: 56rem; margin: 0 auto; padding: 0 1rem; line-height: 62px; }
+h1, h2 { font-family: var(--titre); font-weight: 900; text-transform: uppercase; }
+h1 { font-size: 1.45rem; color: var(--neon); text-shadow: 2px 0 var(--rose), -2px 0 var(--bleu), 0 0 14px #fcee0a59; animation: decalage 7s steps(1) infinite; }
+@keyframes decalage {
+  0%, 93%, 100% { transform: none; text-shadow: 2px 0 var(--rose), -2px 0 var(--bleu), 0 0 14px #fcee0a59; }
+  94% { transform: translateX(-3px); text-shadow: 6px 0 var(--rose), -5px 0 var(--bleu); }
+  96% { transform: translate(3px, 1px) skewX(-6deg); }
+  98% { transform: translateX(-1px); text-shadow: -5px 0 var(--rose), 5px 0 var(--bleu); }
+}
+h2 { margin: 2.5rem 0 .75rem; font-size: 1.05rem; text-shadow: 1px 0 var(--rose), -1px 0 var(--bleu); }
+h2::before { content: '// '; color: var(--cyan); }
+.intro { margin: 0; text-align: center; text-wrap: balance; }
+#etat, #infos, #aide { margin: .25rem 0 0; color: var(--doux); }
+
+button, select, .fichier, .cafe { font: inherit; font-weight: 700; color: var(--bouton); background: none; border: 2px solid var(--bord); border-radius: 0; padding: .4rem .9rem; min-height: 2.75rem; cursor: pointer; touch-action: manipulation; transition: scale .12s; }
+select { background: var(--panneau); font-weight: 500; }
+:is(button, .fichier, .cafe):active { scale: .95; }
+@media (hover: hover) { :is(button, .fichier, .cafe):hover { background: #63b3c01f; } }
+:focus-visible, .fichier:focus-within { outline: 3px solid var(--cyan); outline-offset: 2px; }
+#jouer, #copier { background: var(--jaune); border-color: var(--jaune); color: var(--sur-jaune); clip-path: var(--coupe); }
+
+/* Le grand bouton, dans un viseur qui s'ouvre avec le volume */
+.ecoute { display: grid; justify-items: center; gap: 1rem; padding: 2.75rem 0 1rem; text-align: center; }
+#ecouter { position: relative; width: 10rem; height: 10rem; padding: 0; border: 0; background: none; color: var(--sur-jaune); font: 900 1.1rem var(--titre); text-transform: uppercase; }
+#ecouter::before { content: ''; position: absolute; inset: 0; background: var(--jaune); clip-path: polygon(0 0, calc(100% - 26px) 0, 100% 26px, 100% 100%, 26px 100%, 0 calc(100% - 26px)); }
 #ecouter:disabled { opacity: .6; cursor: progress; }
-#niveau { position: absolute; inset: 0; border-radius: 50%; border: 3px solid var(--vif); pointer-events: none; transform: scale(calc(1 + var(--volume, 0) * .35)); }
+#libelle { position: relative; }
+#niveau { --a: linear-gradient(#00f0ff, #00f0ff); --b: linear-gradient(var(--rose), var(--rose)); position: absolute; inset: -12px; pointer-events: none;
+  background: var(--a) 0 0/28px 3px, var(--a) 0 0/3px 28px, var(--b) 100% 100%/28px 3px, var(--b) 100% 100%/3px 28px; background-repeat: no-repeat; transform: scale(calc(1 + var(--volume, 0) * .3)); }
 .fichier { display: inline-flex; align-items: center; }
 .fichier input { position: absolute; opacity: 0; width: 1px; height: 1px; }
-#titre { width: 100%; padding: .25rem 0; font: 600 1.4rem/1.3 system-ui, sans-serif; color: inherit; background: none; border: 0; border-bottom: 1px solid var(--trait); }
-#portee { margin: 1rem 0; }
+
+#titre { width: 100%; padding: .25rem 0; font: 700 1.4rem/1.3 Rajdhani, sans-serif; color: var(--jaune); background: none; border: 0; border-bottom: 2px solid var(--trait); }
+.vues { display: flex; margin-top: 1rem; padding: 3px; background: var(--panneau); }
+.vues button { flex: 1 1 auto; min-height: 2.6rem; padding: .25rem .5rem; border: 0; color: var(--encre); font-weight: 500; }
+.vues [aria-pressed="true"] { background: var(--encre); color: var(--fond); font-weight: 700; }
+#pas[aria-pressed="true"] { background: var(--bouton); color: var(--fond); }
+.actions { display: flex; flex-wrap: wrap; gap: .5rem; }
+.lecture { position: sticky; top: 0; z-index: 1; margin-top: .5rem; padding: .5rem 0; background: var(--fond); }
+#jouer { display: inline-flex; align-items: center; gap: .5rem; min-width: 7rem; }
+
+/* La partition : en jaune vif la note qu'on entend, en rose sur fond rose la note choisie */
+#portee { margin: 1rem 0; color: #c3cde0; user-select: none; -webkit-user-select: none; }
 #portee svg { display: block; width: 100%; height: auto; }
+#portee .ligne { stroke: #7a86a3; }
+#portee text { font-family: Rajdhani, sans-serif; font-weight: 700; font-size: 16px; fill: var(--cyan); }
+#portee .piste { font-weight: 500; font-size: 13px; fill: var(--encre); }
 .zone { cursor: pointer; }
 .zone[data-note] { cursor: ns-resize; }
-.zone.prise { stroke: transparent; stroke-width: 14; pointer-events: all; }
-#portee { user-select: none; -webkit-user-select: none; }
-#jouer { display: inline-flex; align-items: center; gap: .5rem; min-width: 7rem; }
-.lecture { position: sticky; top: 0; z-index: 1; margin-top: .5rem; padding: .5rem 0; background: var(--fond); }
+.zone.prise { fill: #ff2a6d38; stroke: transparent; stroke-width: 14; pointer-events: all; }
 .zone[data-track="melody"], .zone[data-track="left"] { cursor: default; }
-.choisie, .jouee { color: var(--vif); fill: var(--vif); stroke: var(--vif); stroke-width: 2; }
-@media (hover: hover) { .zone[data-note]:hover, .zone[data-track="high"]:hover, .zone[data-track="low"]:hover, .zone[data-track="bass"]:hover { fill: color-mix(in srgb, var(--vif) 18%, transparent); } }
-.vues { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: 1rem; }
-.vues [aria-pressed="true"], #pas[aria-pressed="true"] { background: var(--vif); border-color: var(--vif); color: var(--sur-vif); }
-#correction { position: sticky; bottom: 0; display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; margin-bottom: 1rem; padding: .75rem 0; background: var(--fond); border-top: 1px solid var(--trait); }
-#note { min-width: 3.5rem; text-align: center; }
-.actions { display: flex; flex-wrap: wrap; gap: .5rem; }
-pre { margin: .75rem 0; padding: 1rem; border: 1px solid var(--trait); border-radius: .5rem; overflow-x: auto; font: .95rem/1.7 ui-monospace, monospace; }
+.choisie, .jouee { fill: var(--teinte); stroke: var(--teinte); stroke-width: 2.5; }
+.choisie { --teinte: #ff7fa8; }
+.jouee { --teinte: var(--neon); }
+@media (hover: hover) { .zone[data-note]:not(.prise):hover, .zone:is([data-track="high"], [data-track="low"], [data-track="bass"]):hover { fill: #63b3c02e; } }
+#correction { position: sticky; bottom: 0; display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; margin-bottom: 1rem; padding: .75rem 0; background: var(--fond); border-top: 2px solid var(--rose); }
+#correction button { padding-inline: .7rem; }
+#note { min-width: 3rem; text-align: center; font-weight: 700; font-size: 1.2rem; color: #ff7fa8; }
+#retirer { border-color: #a84d75; color: var(--lien); }
+pre { margin: .75rem 0; padding: 1rem; background: var(--panneau); border-left: 4px solid var(--rose); overflow-x: auto; font: .95rem/1.7 ui-monospace, monospace; }
 
 /* Le pied de page de Harpsistant */
 .sign { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: .5rem .9rem; padding: 0 1rem 1.75rem; }
+.sign a { color: var(--lien); }
 .by { position: relative; flex: none; padding-block: 3px; }
 .by svg { display: block; width: 116px; height: 40px; }
-.by canvas { position: absolute; top: 3px; left: -9px; width: 134px; height: 40px; opacity: 0; pointer-events: none; color: var(--encre); }
+.by canvas { position: absolute; top: 3px; left: -9px; width: 134px; height: 40px; opacity: 0; pointer-events: none; color: var(--jaune); }
 .glitch svg { opacity: 0; }
 .glitch canvas { opacity: 1; }
-.one { fill: var(--doux); }
-.two { fill: var(--vif); }
+.one { fill: var(--cyan); }
+.two { fill: var(--lien); }
 .hid { fill: var(--doux); opacity: .3; }
-.cafe { display: inline-flex; align-items: center; gap: .5rem; min-height: 2.75rem; padding: .5rem .9rem; border: 1px solid var(--trait); border-radius: .5rem; color: inherit; font-weight: 600; text-decoration: none; }
-.cafe:hover { border-color: var(--vif); }
-.cafe svg { width: 1.25rem; height: 1.25rem; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.sign .cafe { display: inline-flex; align-items: center; gap: .5rem; color: var(--bouton); text-decoration: none; }
+.cafe svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
 .sign p { flex-basis: 100%; margin: 0; text-align: center; font-size: .85rem; color: var(--doux); }
-.sign p a { display: inline-block; padding: .6rem .25rem; color: var(--encre); font-weight: 600; }
+.sign p a { display: inline-block; padding: .6rem .25rem; color: var(--encre); font-weight: 700; }
+@media (prefers-reduced-motion: reduce) { h1 { animation: none; } button, .fichier, .cafe { transition: none; } }

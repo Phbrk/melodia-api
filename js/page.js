@@ -236,3 +236,6 @@ for (const button of document.querySelectorAll('[data-format]')) button.onclick 
 $('ecrire').removeAttribute('target');
 $('ecrire').href = `mailto:${['contact', 'phbrk.fr'].join('@')}?subject=${encodeURIComponent('Melodia : aide, bug ou idée')}&body=${encodeURIComponent(['', '', '', '---', `Melodia, version ${VERSION}`, navigator.userAgent].join('\r\n'))}`;
 playSign(document.querySelector('.sign svg'), document.querySelector('.sign canvas'));
+
+// Au prochain passage, la page marche hors ligne et ses fichiers sont toujours de la même version.
+navigator.serviceWorker?.register('sw.js').catch(() => {});
