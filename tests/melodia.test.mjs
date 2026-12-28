@@ -1,27 +1,12 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createSpectrum, peaks } from '../js/fft.js';
-import { analyze, chooseHarp, measures, changeNote, removeNote, replaceBar, staves, toAbc, toHarpTab, toMidi, toMusicXML, toSvg } from '../js/melodia.js';
+import { analyze, chooseHarp, HARPS, measures, meterText, changeNote, removeNote, replaceBar, staves, toAbc, toHarpTab, toMidi, toMusicXML, toSvg } from '../js/melodia.js';
 import { moveOnStaff, spell } from '../js/score.js';
+import { beatAt, timeAt } from '../js/quantize.js';
 import { resample } from '../js/sound.js';
-
-const RATE = 22050, SCALE = [60, 62, 64, 65, 67, 69, 71, 72];
-/** Joue des notes [hauteur, durée en temps] avec quelques harmoniques, sur une basse et un battement réguliers. */
-function perform(notes, { bpm = 120, rate = RATE, bass = null, detune = 0, size = 4 } = {}) {
-  const beat = 60 / bpm, total = notes.reduce((s, n) => s + n[1], 0), x = new Float32Array(Math.ceil((total * beat + .8) * rate));
-  const add = (midi, from, to, loud) => {
-    const hz = 440 * 2 ** ((midi + detune - 69) / 12);
-    for (let i = Math.floor(from * rate); i < to * rate; i++) {
-      const t = i / rate, edge = Math.min(1, (t - from) / .01, (to - t) / .02);
-      for (let h = 1; h <= 5; h++) x[i] += loud * edge * Math.sin(2 * Math.PI * hz * h * t) / h ** 1.3;
-    }
-  };
-  let at = 0;
-  for (const [midi, d] of notes) { if (midi) add(midi, .3 + at * beat, .3 + (at + d * .92) * beat, .3); at += d; }
-  if (bass) for (let b = 0; b < total; b++) { const m = bass[Math.floor(b / size) % bass.length]; add(m + (b % size ? 7 : 0), .3 + b * beat, .3 + (b + .8) * beat, b % size ? .04 : .1); }
-  return x;
-}
-const TUNE = [...SCALE.map(m => [m, 1]), ...SCALE.toReversed().map(m => [m, 1])];
+import { readWav } from '../mesures/lire-wav.mjs';
+import { perform, RATE, toWav, TUNE } from './son.mjs';
 
 test('le spectre d’une sinusoïde a un seul sommet, à la bonne place', () => {
   const x = Float32Array.from({ length: 2048 }, (_, i) => .5 * Math.sin(2 * Math.PI * 100.3 * i / 2048)), found = peaks(createSpectrum(2048)(x, 0, new Float32Array(1025)), 1, 1024, .1);
@@ -171,4 +156,70 @@ test('changer et retirer une note', () => {
   assert.deepEqual(removeNote(s, 1).notes.slice(0, 2).map(n => [n.midi, n.ticks]), [[67, 12], [65, 24]]);
   assert.equal(removeNote(s, 5).notes.length, 5);
   assert.equal(measures(removeNote(s, 5)).bars.length, measures(s).bars.length);
+});
+
+test('une valse a trois temps, un morceau à quatre temps en a quatre', () => {
+  const tune = [[67, 2], [64, 1], [65, 2], [62, 1], [64, 2], [60, 1], [62, 3], [67, 2], [64, 1], [65, 2], [69, 1], [67, 2], [59, 1], [60, 3]];
+  assert.equal(meterText(analyze(perform(tune, { bass: [36, 43, 36, 43, 36, 41, 43, 36], size: 3 }), RATE)), '3/4');
+  assert.equal(meterText(analyze(perform(TUNE, { bass: [36, 43, 41, 36] }), RATE)), '4/4');
+});
+
+test('la mélodie résiste à un bruit de fond', () => {
+  let seed = 5;
+  const x = perform(TUNE, { bass: [36, 43, 41, 36] }).map(v => v + .06 * ((seed = seed * 16807 % 2147483647) / 2147483647 - .5)), found = analyze(x, RATE).notes.map(n => n.midi);
+  assert.deepEqual(found, TUNE.map(n => n[0]));
+});
+
+test('la cadence du fichier ne change pas les notes', () => {
+  for (const rate of [16000, 44100, 48000]) assert.deepEqual(analyze(perform(TUNE, { rate }), rate).notes.map(n => n.midi), TUNE.map(n => n[0]));
+});
+
+test('un instant et sa place sur la grille se répondent', () => {
+  const grid = [.4, .9, 1.5, 1.9, 2.6];
+  for (const t of [.4, .7, 1.2, 1.9, 2.5]) assert.ok(Math.abs(timeAt(grid, beatAt(grid, t)) - t) < 1e-9);
+});
+
+/** Relit un fichier MIDI : les notes [hauteur, début, durée] de chaque piste, en divisions. */
+function readMidi(m) {
+  const v = new DataView(m.buffer), tracks = [];
+  for (let at = 14; at < m.length;) {
+    const end = at + 8 + v.getUint32(at + 4), notes = [], open = {};
+    let now = 0, i = at + 8;
+    const number = () => { let n = 0; for (;;) { const b = m[i++]; n = n << 7 | b & 127; if (b < 128) return n; } };
+    while (i < end) {
+      now += number();
+      const kind = m[i++];
+      if (kind === 255) { i++; const n = number(); i += n; continue; }
+      const midi = m[i++], loud = m[i++];
+      if (kind >> 4 === 9 && loud) open[midi] = now; else { notes.push([midi, open[midi], now - open[midi]]); delete open[midi]; }
+    }
+    assert.deepEqual(open, {});
+    tracks.push(notes);
+    at = end;
+  }
+  return tracks;
+}
+
+test('le fichier MIDI relu redonne les notes, à leur place', () => {
+  const [, melody, chords] = readMidi(toMidi(song()));
+  assert.deepEqual(melody, song().notes.map(n => [n.midi, n.at * 40, n.ticks * 40]));
+  assert.equal(chords.length, 3 + 3 + 4);
+});
+
+test('en MusicXML, chaque main remplit chaque mesure', () => {
+  for (const view of ['melody', 'piano', 'tracks']) for (const [, bar] of toMusicXML(tracked(), { view }).matchAll(/<measure[^>]*>(.*?)<\/measure>/gs)) {
+    const sum = {};
+    for (const [, note] of bar.matchAll(/<note>(.*?)<\/note>/gs)) if (!note.includes('<chord/>')) { const v = /<voice>(\d)/.exec(note)[1]; sum[v] = (sum[v] ?? 0) + +/<duration>(\d+)/.exec(note)[1]; }
+    assert.ok(Object.values(sum).every(n => n === 48), `${view} ${JSON.stringify(sum)}`);
+  }
+});
+
+test('la tablature sort pour toutes les tonalités d’harmonica', () => {
+  for (const key of HARPS) assert.match(toHarpTab(song(), key), /^Titre: .*\nHarmonica: .*\nPosition: \d+\n\n[^]*\d/);
+});
+
+test('un fichier WAV se relit', () => {
+  const { rate, channels: [x] } = readWav(toWav(Float32Array.from([0, .5, -1]), 8000));
+  assert.equal(rate, 8000);
+  assert.deepEqual([...x].map(v => +v.toFixed(2)), [0, .5, -1]);
 });

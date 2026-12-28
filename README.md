@@ -131,10 +131,14 @@ Une mélodie noyée dans des instruments de même registre et de même force, co
 ## Développement
 
 ```
-npm test                                  # les calculs, sans navigateur
+npm test                                  # les calculs, sans navigateur ni installation
+npm ci && npm run test:page               # la page, dans le Chrome installé (ou celui de la variable CHROMIUM)
 python mesures/morceaux.py dossier        # fabrique les morceaux d'essai (voir l'en-tête du fichier)
 npm run mesurer -- dossier                # mesure la qualité dessus
 ```
+
+Les tests se lancent à chaque pull request. Leurs sons sont fabriqués par `tests/son.mjs` : le dépôt ne contient aucun enregistrement.
+`playwright-core` ne sert qu'à tester la page, l'outil reste sans dépendance.
 
 ## Licences tierces
 
