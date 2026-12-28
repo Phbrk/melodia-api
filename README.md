@@ -83,23 +83,28 @@ C'est une écriture originale, à partir de principes publiés. Elle ne contient
 
 ## Ce que ça vaut
 
-Mesuré sur 49 enregistrements fabriqués, dont la partition est connue : 7 airs, 5 instruments, avec accords, basse et le plus souvent batterie.
+Mesuré sur 70 enregistrements fabriqués, dont la partition est connue : 7 airs, 5 instruments, avec accords, basse et le plus souvent batterie.
 Une note est juste si sa hauteur est exacte et son attaque à moins de 80 ms.
 
 | | Notes écrites qui sont justes | Vraies notes retrouvées |
 | --- | --- | --- |
 | Chant (voix de synthèse) | 86 % | 94 % |
+| Chant, devant des cordes tenues dans le même registre | 64 % | 85 % |
 | Saxophone, sans batterie | 94 % | 97 % |
+| Saxophone, devant des cordes tenues | 79 % | 87 % |
 | Flûte | 89 % | 87 % |
 | Violon | 78 % | 75 % |
 | Piano | 48 % | 60 % |
-| Tous | 82 % | 85 % |
-| Tous, son de téléphone simulé | 82 % | 88 % |
+| Tous | 78 % | 85 % |
+| Tous, son de téléphone simulé | 73 % | 87 % |
 
-Tempo juste partout, mesure 98 %, tonalité 94 %, accords 88 % du temps. L'analyse prend environ 2 % de la durée du morceau sur un ordinateur.
+Tempo juste partout, mesure 97 %, tonalité 96 %, accords 88 % du temps. L'analyse prend environ 2 % de la durée du morceau sur un ordinateur.
 
-**À savoir :** ces morceaux sont plus simples que de vrais disques, et les réglages ont été faits sur cinq des sept airs. Sur les deux autres, les notes tombent à 78 % et 79 %.
-Aucune vraie voix et aucun vrai disque n'ont encore été mesurés : il faut s'attendre à moins bien sur un mixage chargé, et le résultat reste un brouillon à corriger.
+**À savoir :** ces morceaux sont plus simples que de vrais disques, et les réglages ont été faits sur cinq des sept airs. Sur les deux autres, les notes sont à 76 % et 82 %.
+Le résultat est un brouillon à corriger.
+
+Premier essai sur deux vrais disques, sans partition de référence : un thème joué par un instrument bien en avant ressort proprement, et sa reprise s'écrit presque comme la première fois.
+En revanche, une voix d'homme devant des accords tenus n'est pas suivie : l'outil écrit les accords à sa place.
 Une mélodie noyée dans des instruments de même registre et de même force, comme au piano, est la limite de la méthode.
 
 ## Développement
