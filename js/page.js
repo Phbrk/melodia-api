@@ -110,9 +110,12 @@ function mark() {
     zone.classList.toggle('prise', +zone.dataset.note === chosen);
     if (+zone.dataset.note === chosen) zone.parentNode.append(zone);      // au-dessus de ses voisines
   }
+  // Les commandes s'ouvrent au-dessus de la partition : la page défile d'autant, pour que la note reste sous le doigt.
+  const top = $('portee').getBoundingClientRect().top;
   $('correction').hidden = chosen === null;
   $('pas').setAttribute('aria-pressed', chosen !== null);
   if (chosen !== null) $('note').textContent = frenchNote(song.notes[chosen].midi);
+  scrollBy({ top: $('portee').getBoundingClientRect().top - top, behavior: 'instant' });
 }
 function edit(next, keep = null) {
   silence?.();
@@ -180,8 +183,8 @@ function playing(track, note) {
   reveal(found[0]);
 }
 function reveal(head) {
-  const box = head?.getBoundingClientRect(), below = $('correction').hidden ? 60 : 60 + $('correction').offsetHeight;
-  if (box && (box.top < 110 || box.bottom > innerHeight - below)) head.scrollIntoView({ block: 'center', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+  const box = head?.getBoundingClientRect(), bar = document.querySelector('.lecture').getBoundingClientRect();
+  if (box && (box.top < bar.bottom + 40 || box.bottom > innerHeight - 60)) scrollBy({ top: (box.top + box.bottom - bar.height - innerHeight) / 2, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
 }
 const PLAY = 'M4 2v12l10-6z', PAUSE = 'M3 2h4v12H3zM9 2h4v12H9z';
 function button(running) {
