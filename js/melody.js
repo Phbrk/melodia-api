@@ -7,8 +7,8 @@ import { createSpectrum, peaks } from './fft.js';
 import { RATE } from './sound.js';
 
 export const HOP = 128, FPS = RATE / HOP;                    // une trame toutes les 11,6 ms
-const FINE = 5, HARMONICS = 16, FADE = .82, KEPT = 8;        // cinq cases par demi-ton, huit hauteurs gardées par trame
-const LOW = 45, HIGH = 93, SIZE = 2048;                      // du la1 au la5
+const FINE = 5, HARMONICS = 17, FADE = .86, KEPT = 8;        // cinq cases par demi-ton, huit hauteurs gardées par trame
+const LOW = 45, HIGH = 93, SIZE = 2048, SPAN = 1500;         // du la1 au la5, 0,14 s de son à la fois
 const BINS = (HIGH - LOW) * FINE + 1;
 
 const midiOf = hz => 69 + 12 * Math.log2(hz / 440);
@@ -16,10 +16,10 @@ export const hzOf = midi => 440 * 2 ** ((midi - 69) / 12);
 
 /** Les hauteurs plausibles de chaque trame : {pitch, force}, `KEPT` par trame, et le volume de la trame. */
 export function candidates(x) {
-  const count = Math.floor(x.length / HOP), spectrum = createSpectrum(SIZE), mag = new Float32Array(SIZE / 2 + 1);
+  const count = Math.floor(x.length / HOP), spectrum = createSpectrum(SIZE, SPAN), mag = new Float32Array(SIZE / 2 + 1);
   const pitch = new Float32Array(count * KEPT), force = new Float32Array(count * KEPT), loud = new Float32Array(count);
   const vote = new Float32Array(BINS + 2 * FINE), shape = Array.from({ length: 2 * FINE + 1 }, (_, i) => Math.cos((i - FINE) / FINE * Math.PI / 2) ** 2);
-  const shift = Array.from({ length: HARMONICS }, (_, h) => 12 * Math.log2(h + 1)), fade = shift.map((_, h) => FADE ** h);
+  const shift = Array.from({ length: HARMONICS }, (_, h) => 12 * Math.log2(h + 1)), fade = shift.map((_, h) => FADE ** h * (h % 2 ? .7 : 1));   // les harmoniques pairs sont aussi ceux de l'octave du dessus
   const from = Math.floor(hzOf(LOW - 1) * SIZE / RATE), to = Math.ceil(5000 * SIZE / RATE);
   for (let t = 0; t < count; t++) {
     spectrum(x, t * HOP - SIZE / 2, mag);
@@ -28,9 +28,9 @@ export function candidates(x) {
     loud[t] = top;
     if (top < 1e-4) continue;
     vote.fill(0);
-    const found = peaks(mag, from, to, top * .006);
+    const found = peaks(mag, from, to, top * .0025);
     for (let i = 0; i < found.length; i += 2) {
-      const midi = midiOf(found[i] * RATE / SIZE), weight = Math.sqrt(found[i + 1] / top);
+      const midi = midiOf(found[i] * RATE / SIZE), weight = (found[i + 1] / top) ** .52;
       for (let h = 0; h < HARMONICS; h++) {
         const at = (midi - shift[h] - LOW) * FINE + FINE, near = Math.round(at);
         if (near < FINE) break;
@@ -49,7 +49,9 @@ export function candidates(x) {
       force[t * KEPT + i] = m;
     }
   }
-  return { count, pitch, force, loud };
+  // Même échelle pour tous les morceaux : la hauteur la plus soutenue vaut d'ordinaire 3,2.
+  const usual = quantile(force.filter((f, i) => i % KEPT === 0 && f), .5) || 1;
+  return { count, pitch, force: force.map(f => f * 3.2 / usual), loud };
 }
 
 /**
@@ -64,7 +66,7 @@ export function lead(found, tune = {}) {
 }
 
 function follow({ count, pitch, force, loud }, tune, register) {
-  const { silence = 1.7, leave = 1.6, jump = .6, high = .015, near = .05, slack = 4 } = tune;
+  const { silence = 1.4, leave = 2.8, jump = .33, high = .03, near = .046, slack = 2.8 } = tune;
   const usual = quantile(loud, .8) || 1;
   const N = KEPT + 1, back = new Uint8Array(count * N), cost = new Float64Array(N), next = new Float64Array(N);
   const worth = (t, i) => {
@@ -124,23 +126,42 @@ export function tuning({ pitch, sure }) {
   return re || im ? Math.atan2(im, re) / (2 * Math.PI) : 0;
 }
 
-/** Force de la note suivie, en décibels, avec une fenêtre courte : elle montre les notes rejouées. */
+/** Algorithme de Goertzel : l'énergie d'une seule fréquence, dans la fenêtre qui commence à l'échantillon `from`. */
+function energy(x, from, window, hz) {
+  const c = 2 * Math.cos(2 * Math.PI * hz / RATE);
+  let a = 0, b = 0;
+  for (let i = 0; i < window.length; i++) { const v = (x[from + i] ?? 0) * window[i] + c * a - b; b = a; a = v; }
+  return Math.max(0, a * a + b * b - c * a * b);
+}
+const hann = size => Float32Array.from({ length: size }, (_, i) => .5 - .5 * Math.cos(2 * Math.PI * i / size));
+
+/**
+ * Trame par trame, le volume de la note suivie, en décibels, et de combien ses harmoniques viennent de monter.
+ * La fenêtre est courte : une note rejouée fait remonter tous ses harmoniques d'un coup, même si la précédente résonne encore.
+ */
 function strength(x, line) {
-  const size = 512, out = new Float32Array(line.pitch.length).fill(-120);
-  const window = Float32Array.from({ length: size }, (_, i) => .5 - .5 * Math.cos(2 * Math.PI * i / size));
-  for (let t = 0; t < out.length; t++) {
+  const H = 8, window = hann(512), count = line.pitch.length, each = new Float32Array(count * H).fill(-120);
+  const volume = new Float32Array(count).fill(-120), rise = new Float32Array(count);
+  for (let t = 0; t < count; t++) {
     if (!line.sure[t]) continue;
     let power = 0;
-    for (let h = 1; h <= 4; h++) {
-      // Algorithme de Goertzel : le volume d'une seule fréquence.
-      const c = 2 * Math.cos(2 * Math.PI * h * hzOf(line.pitch[t]) / RATE);
-      let a = 0, b = 0;
-      for (let i = 0, s = t * HOP - size / 2; i < size; i++, s++) { const v = (x[s] ?? 0) * window[i] + c * a - b; b = a; a = v; }
-      power += a * a + b * b - c * a * b;
+    for (let h = 0; h < H; h++) {
+      const hz = (h + 1) * hzOf(line.pitch[t]);
+      if (hz > 5200) break;
+      const e = energy(x, t * HOP - 256, window, hz);
+      if (h < 4) power += e;
+      each[t * H + h] = 10 * Math.log10(e + 1e-12);
     }
-    out[t] = 10 * Math.log10(power + 1e-12);
+    volume[t] = 10 * Math.log10(power + 1e-12);
   }
-  return out;
+  for (let t = 4; t < count - 4; t++) {
+    const now = each.subarray((t + 3) * H, (t + 4) * H), top = Math.max(...now);
+    let sum = 0, n = 0;
+    // Un harmonique 40 dB sous le plus fort ne s'entend pas : il ne compte pas.
+    for (let h = 0; h < H; h++) if (now[h] >= top - 40) { sum += Math.max(0, Math.min(20, now[h] - Math.max(each[(t - 2) * H + h], top - 45))); n++; }
+    rise[t] = sum / n;
+  }
+  return { volume, rise };
 }
 
 /** Le demi-ton tenu à chaque trame : changer de note coûte `change`, donc un vibrato n'en change pas. */
@@ -163,29 +184,24 @@ function settle(pitch, sure, shift, change = 9) {
 }
 
 /** Les notes : {midi, start, end, sure, volume}, en secondes. `attacks` : force des attaques par trame. */
-export function toNotes(x, line, shift, attacks, tune = {}) {
-  const { drop = 6, rise = 7, hit = 1.5 } = tune;
+export function toNotes(x, line, shift, attacks) {
   const { pitch } = line, sure = Float32Array.from(line.sure), T = pitch.length;
   // Un trou d'un vingtième de seconde n'est pas un silence.
   for (let t = 1, last = 0; t < T; t++) if (line.sure[t]) {
     if (t - last > 1 && t - last < 6 && line.sure[last]) for (let i = last + 1; i < t; i++) { sure[i] = .01; pitch[i] = pitch[last]; }
     last = t;
   }
-  const held = settle(pitch, sure, shift), volume = strength(x, { pitch, sure });
+  const held = settle(pitch, sure, shift), { volume, rise } = strength(x, { pitch, sure });
   const spans = [];
   for (let t = 0, start = 0; t <= T; t++) {
     if (t < T && t > start && !!sure[t] === !!sure[start] && held[t] === held[start] && !replayed(t, start)) continue;
     if (t > start && sure[start]) spans.push({ midi: held[start], a: start, b: t });
     start = t;
   }
-  // Même hauteur, mais un creux de volume puis une attaque : la note est rejouée.
+  // Même hauteur, mais une attaque et tous les harmoniques qui remontent : la note est rejouée.
   function replayed(t, start) {
-    if (t - start < 8 || t + 8 > T) return false;
-    let dip = Infinity, before = -Infinity, after = -Infinity;
-    for (let i = t - 3; i <= t; i++) dip = Math.min(dip, volume[i]);
-    for (let i = Math.max(start, t - 14); i < t - 3; i++) before = Math.max(before, volume[i]);
-    for (let i = t + 1; i < t + 8; i++) after = Math.max(after, volume[i]);
-    return volume[t] === dip && dip < before - drop && dip < after - rise && Math.max(...attacks.subarray(t, t + 6)) > hit;
+    if (t - start < 8 || t + 8 > T || rise[t] < 10.5 || rise[t] <= rise[t + 1]) return false;
+    return rise[t] === Math.max(...rise.subarray(t - 3, t + 4)) && Math.max(...attacks.subarray(t - 1, t + 6)) > 1.3;
   }
   // Trop court pour être une note : une attaque prise par en dessous, donc le début de la suivante.
   const out = [];
@@ -198,6 +214,7 @@ export function toNotes(x, line, shift, attacks, tune = {}) {
     }
     out.push(s);
   }
+  lower(x, out, shift);
   return out.map(({ midi, a, b }) => {
     let sum = 0;
     for (let t = a; t < b; t++) sum += line.sure[t];
@@ -205,8 +222,29 @@ export function toNotes(x, line, shift, attacks, tune = {}) {
   });
 }
 
+/**
+ * Descend d'une octave les notes entendues trop haut : on y trouve les harmoniques impairs de l'octave du dessous,
+ * qu'elles ne peuvent pas produire. Il en faut moins si la note est loin de ses voisines.
+ */
+function lower(x, spans, shift) {
+  const window = hann(1024), before = spans.map(s => s.midi), loud = (from, hz) => hz > 5300 ? 0 : energy(x, from, window, hz) ** .25;
+  spans.forEach((s, i) => {
+    if (s.midi - 12 < LOW) return;
+    const hz = hzOf(s.midi + shift);
+    let odd = 0, own = 0;
+    for (const late of [2, 8]) {
+      const from = Math.min(s.a + late, s.b - 4) * HOP;
+      odd += loud(from, hz * .5) + loud(from, hz * 1.5) + .7 * loud(from, hz * 2.5);
+      own += loud(from, hz) + loud(from, hz * 2) + .7 * loud(from, hz * 3);
+    }
+    const near = [...before.slice(Math.max(0, i - 4), i), ...before.slice(i + 1, i + 5)], middle = near.length ? quantile(near, .5) : s.midi;
+    const closer = Math.max(-12, Math.min(12, Math.abs(s.midi - middle) - Math.abs(s.midi - 12 - middle))) / 12;
+    if (odd / (own + 1e-9) + .5 * closer > .95) s.midi -= 12;
+  });
+}
+
 /** Retire ce qui n'est pas la mélodie : les notes bien plus faibles et plus graves que le reste. */
-export function clean(notes, { faint = 10, dim = 8 } = {}) {
+export function clean(notes, { faint = 9.5, dim = 3.4 } = {}) {
   if (notes.length < 6) return notes;
   const usual = quantile(notes.map(n => n.volume), .5), middle = quantile(notes.map(n => n.midi), .5);
   const kept = notes.filter(n => n.volume > usual - faint && !(n.volume < usual - dim && n.midi < middle - 5));
