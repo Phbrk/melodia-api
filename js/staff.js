@@ -62,7 +62,7 @@ export function toSvg(song, { width = 760 } = {}) {
     if (n && r.bars[0].items[0].from) open = { x: from - 6, y: null };
     for (const bar of r.bars) {
       const place = i => left + i.x * stretch;
-      for (const i of bar.items) if (i.chord) out += `<text x="${f(place(i))}" y="${f(Math.min(top - 14, ...bar.items.filter(o => o.midi !== null).map(o => yOf(o.degree) - (o.degree < 34 ? STEM + 8 : 12))))}">${i.chord.replace('#', '♯').replace(/^([A-G])b/, '$1♭')}</text>`;
+      for (const i of bar.items) if (i.chord) out += `<text x="${f(place(i))}" y="${f(Math.min(top - 14, ...bar.items.filter(o => o.midi !== null).map(o => yOf(o.degree) - (o.degree < 38 ? STEM + 8 : 12))))}">${i.chord.replace('#', '♯').replace(/^([A-G])b/, '$1♭')}</text>`;
       // Croches d'un même temps reliées par une barre.
       const groups = [];
       for (const i of bar.items) {

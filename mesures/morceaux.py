@@ -99,12 +99,13 @@ def phone(x, rate, rng):
     return y + rng.normal(0, y.std() * 10 ** (-18 / 20), len(y))
 
 
-def write(song, lead_name, path, drums=True, micro=False, seed=0):
+def write(song, lead_name, path, drums=True, micro=False, pad=False, seed=0):
     """Écrit le .wav et rend la vérité : notes, temps, accords."""
     program = PROGRAMS[lead_name]
     rng, s, beat = np.random.default_rng(seed), SONGS[song], 60 / SONGS[song]["bpm"]
     start = .6
     pm = pretty_midi.PrettyMIDI(initial_tempo=s["bpm"])
+    strings = pretty_midi.Instrument(48)                    # des cordes tenues, dans le registre de la voix
     lead, comp, bass, kit = (pretty_midi.Instrument(p, d) for p, d in ((program or 0, False), (25, False), (33, False), (0, True)))
     human = lambda: rng.normal(0, .010)
     at, truth = 0.0, []
@@ -121,6 +122,10 @@ def write(song, lead_name, path, drums=True, micro=False, seed=0):
         root = pretty_midi.note_name_to_number(name.rstrip("m") + "3") % 12
         minor = name.endswith("m")
         chords.append((root, minor, start + at * beat, start + (at + int(n)) * beat))
+        if pad:
+            for d in SHAPES["m" if minor else ""]:
+                p = 60 + (root + d) % 12
+                strings.notes += [pretty_midi.Note(80, q, start + at * beat, start + (at + int(n)) * beat) for q in (p, p + 12) if q < 77]
         for i in range(int(n)):
             t = start + (at + i) * beat
             for when, loud in ((t, 62), (t + off * beat, 48)):
@@ -134,7 +139,7 @@ def write(song, lead_name, path, drums=True, micro=False, seed=0):
                 kit.notes += [pretty_midi.Note(90, 36 if i % (2 if s["size"] == 4 else 3) == 0 else 38, t, t + .1), pretty_midi.Note(60, 42, t, t + .05),
                               pretty_midi.Note(50, 42, t + off * beat, t + off * beat + .05)]
         at += int(n)
-    pm.instruments = [lead] * (program is not None) + [comp, bass] + [kit] * drums
+    pm.instruments = [lead] * (program is not None) + [comp, bass] + [kit] * drums + [strings] * pad
     path = Path(path)
     pm.write(str(path.with_suffix(".mid")))
     subprocess.run(["fluidsynth", "-ni", "-g", ".6", "-r", "44100", "-F", str(path), FONT, str(path.with_suffix(".mid"))], check=True, capture_output=True)
@@ -156,9 +161,11 @@ def write(song, lead_name, path, drums=True, micro=False, seed=0):
 def main():
     folder = Path(sys.argv[1] if len(sys.argv) > 1 else "/tmp/melodia-mesures")
     folder.mkdir(parents=True, exist_ok=True)
-    jobs = [(s, p, folder / f"{s}-{p}{tail}.wav", drums, micro) for s in SONGS for p, drums, micro, tail in (
-        ("flute", True, False, ""), ("violon", True, False, ""), ("piano", True, False, ""), ("chant", True, False, ""),
-        ("sax", False, False, "-sans-batterie"), ("chant", True, True, "-micro"), ("flute", True, True, "-micro"))]
+    jobs = [(s, p, folder / f"{s}-{p}{tail}.wav", drums, micro, pad) for s in SONGS for p, drums, micro, pad, tail in (
+        ("flute", True, False, False, ""), ("violon", True, False, False, ""), ("piano", True, False, False, ""),
+        ("chant", True, False, False, ""), ("sax", False, False, False, "-sans-batterie"), ("chant", True, True, False, "-micro"),
+        ("flute", True, True, False, "-micro"), ("chant", True, False, True, "-nappe"), ("chant", True, True, True, "-nappe-micro"),
+        ("sax", True, False, True, "-nappe"))]
     with ThreadPoolExecutor(4) as pool:
         list(pool.map(lambda j: write(*j), jobs))
     print(len(jobs), "morceaux dans", folder)
