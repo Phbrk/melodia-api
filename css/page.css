@@ -27,11 +27,16 @@ button:hover, .fichier:hover { border-color: var(--vif); }
 #portee { margin: 1rem 0; }
 #portee svg { display: block; width: 100%; height: auto; }
 .zone { cursor: pointer; }
+.zone[data-note] { cursor: ns-resize; }
+.zone.prise { stroke: transparent; stroke-width: 14; pointer-events: all; }
+#portee { user-select: none; -webkit-user-select: none; }
+#jouer { display: inline-flex; align-items: center; gap: .5rem; min-width: 7rem; }
+.lecture { position: sticky; top: 0; z-index: 1; margin-top: .5rem; padding: .5rem 0; background: var(--fond); }
 .zone[data-track="melody"], .zone[data-track="left"] { cursor: default; }
-.choisie { color: var(--vif); fill: var(--vif); stroke: var(--vif); stroke-width: 2; }
+.choisie, .jouee { color: var(--vif); fill: var(--vif); stroke: var(--vif); stroke-width: 2; }
 @media (hover: hover) { .zone[data-note]:hover, .zone[data-track="high"]:hover, .zone[data-track="low"]:hover, .zone[data-track="bass"]:hover { fill: color-mix(in srgb, var(--vif) 18%, transparent); } }
 .vues { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: 1rem; }
-.vues [aria-pressed="true"] { background: var(--vif); border-color: var(--vif); color: var(--sur-vif); }
+.vues [aria-pressed="true"], #pas[aria-pressed="true"] { background: var(--vif); border-color: var(--vif); color: var(--sur-vif); }
 #correction { position: sticky; bottom: 0; display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; margin-bottom: 1rem; padding: .75rem 0; background: var(--fond); border-top: 1px solid var(--trait); }
 #note { min-width: 3.5rem; text-align: center; }
 .actions { display: flex; flex-wrap: wrap; gap: .5rem; }

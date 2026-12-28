@@ -26,11 +26,7 @@ export function changeNote(song, index, shift) {
   return keep(song, song.notes.map((n, i) => i === index ? { ...n, midi: Math.max(24, Math.min(108, n.midi + shift)) } : n));
 }
 
-/** Retire une note : la précédente la prolonge si elles se touchaient, sinon un silence prend sa place. */
+/** Supprime une note : un silence prend sa place, les autres ne bougent pas. */
 export function removeNote(song, index) {
-  const gone = song.notes[index];
-  return keep(song, song.notes.flatMap((n, i) => {
-    if (i === index) return [];
-    return i === index - 1 && n.at + n.ticks === gone.at ? [timed(song, { ...n, ticks: n.ticks + gone.ticks })] : [n];
-  }));
+  return keep(song, song.notes.filter((_, i) => i !== index));
 }

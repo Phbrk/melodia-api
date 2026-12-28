@@ -45,6 +45,7 @@ function columns(rows) {
 /**
  * `view` : voir `staves`. `width` : largeur en unités ; l'image s'adapte à la place disponible.
  * `touch` : ajoute des zones à toucher, avec `data-bar` et `data-track`, ou `data-note` sur les notes de la mélodie.
+ *         Les têtes de note portent leur rang (`data-head`) et leur piste (`data-of`), pour les mettre en avant.
  */
 export function toSvg(song, { width = 760, view = 'melody', touch = false } = {}) {
   const { key, parts, size } = song, signed = signature(key.fifths), all = staves(song, view);
@@ -120,8 +121,8 @@ export function toSvg(song, { width = 760, view = 'melody', touch = false } = {}
             g.heads.filter(h => h.sign).forEach((h, q) => { o += glyph(h.sign, x - 11 - 9 * q, yOf(h.degree)); });
             for (let d = low - 2; d >= deep; d -= 2) o += `<path class="ligne" d="M${f(x - 4)} ${yOf(d)}h20"/>`;
             for (let d = low + 10; d <= high; d += 2) o += `<path class="ligne" d="M${f(x - 4)} ${yOf(d)}h20"/>`;
-            const mark = s.id === 'melody' && touch ? ` data-head="${g.note}"` : '';
-            o += `<g${mark}>${g.heads.map(h => glyph(g.type === 'whole' ? 'whole' : g.type === 'half' ? 'half' : 'black', x, yOf(h.degree))).join('')}</g>`;
+            const mark = s.id === 'melody' && touch;
+            o += `<g${touch ? ` data-head="${g.note}" data-of="${s.id}"` : ''}>${g.heads.map(h => glyph(g.type === 'whole' ? 'whole' : g.type === 'half' ? 'half' : 'black', x, yOf(h.degree))).join('')}</g>`;
             if (mark) touchable += `<rect class="zone" x="${f(x - 6)}" y="${f(Math.min(yOf(high) - 24, top))}" width="24" height="${f(Math.max(48, base - Math.min(yOf(high) - 24, top)))}" data-note="${g.note}"/>`;
             if (g.dots) for (const h of g.heads) o += `<circle cx="${f(x + (g.type === 'whole' ? 21 : 16.5))}" cy="${yOf(h.degree) - ((h.degree - low) % 2 ? 0 : 5)}" r="1.8"/>`;
             if (g.type !== 'whole') {

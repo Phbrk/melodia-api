@@ -5,7 +5,7 @@ Le résultat sort en portée, en MIDI, en MusicXML, en texte ABC ou en tablature
 Il existe aussi en version piano, à deux mains, et les autres pistes entendues restent à côté pour corriger la mélodie.
 
 Pas d'IA et pas de serveur : c'est du calcul classique, en JavaScript, qui tourne dans le navigateur du téléphone.
-L'outil entier pèse 38 ko compressé, sans dépendance, et le son ne quitte pas l'appareil.
+L'outil entier pèse 40 ko compressé, sans dépendance, et le son ne quitte pas l'appareil.
 
 ## Essayer
 
@@ -35,12 +35,13 @@ Le dossier `js/` peut aussi être copié dans l'appli, ce qui lui permet de marc
 | Fonction | Rend |
 | --- | --- |
 | `analyze(channels, rate, { title })` | un morceau (voir plus bas), ou `null` si le son est silencieux ou dure moins de deux secondes. `channels` : une `Float32Array`, ou un tableau d'une par voie |
-| `toSvg(song, { width, view, touch })` | la partition, en texte SVG, de la couleur du texte autour. `touch: true` ajoute des zones à toucher : `data-note` (rang de la note de la mélodie), `data-bar` et `data-track` (mesure et piste) |
+| `toSvg(song, { width, view, touch })` | la partition, en texte SVG, de la couleur du texte autour. `touch: true` ajoute des zones à toucher : `data-note` (rang de la note de la mélodie), `data-bar` et `data-track` (mesure et piste). Les têtes de note portent `data-head` et `data-of` (rang et piste) |
 | `toMusicXML(song, { view })` | la partition, pour MuseScore et les autres éditeurs |
 | `toMidi(song, { view })` | un fichier MIDI (`Uint8Array`), une piste par portée. En vue `'melody'`, les accords y sont aussi |
 | `toAbc(song)` | la mélodie et le nom des accords, en texte |
 | `replaceBar(song, bar, track)` | le morceau dont une mesure de la mélodie (à partir de 0) vient d'une autre piste |
-| `changeNote(song, index, shift)`, `removeNote(song, index)` | le morceau dont une note de la mélodie est déplacée de `shift` demi-tons, ou retirée |
+| `changeNote(song, index, shift)`, `removeNote(song, index)` | le morceau dont une note de la mélodie est déplacée de `shift` demi-tons, ou supprimée |
+| `moveOnStaff(midi, count, fifths)` | la hauteur située `count` degrés plus haut sur la portée, dans l'armure |
 | `staves(song, view)` | les portées d'une vue : nom, clé et notes |
 | `toHarpTab(song, key)` | une tablature à importer dans Harpsistant. `key` : la tonalité de l'harmonica (`'C'`, `'Bb'`…, liste dans `HARPS`), quitte à transposer ; sans elle, l'harmonica le plus confortable, dans la tonalité du morceau |
 | `measures(song, notes)` | les mesures complètes d'une piste (la mélodie sans précision), silences et liaisons compris, pour écrire un autre format |
@@ -56,7 +57,8 @@ Les corrections rendent un nouveau morceau sans toucher à l'ancien : pour annul
 | `listen({ onLevel })` | une promesse de `{ stop }` ; `stop()` coupe le micro et rend `{ channels, rate }` |
 | `readFile(file)` | une promesse de `{ channels, rate }`, pour un fichier audio ou vidéo que le navigateur sait lire |
 | `analyzeInBackground(channels, rate, options)` | une promesse du morceau, calculé sans figer l'écran |
-| `play(song, { chords, onEnd })` | joue la mélodie trouvée, et rend une fonction qui l'arrête |
+| `play(song, { chords, from, onEnd, onNote })` | joue la mélodie trouvée, et rend une fonction qui l'arrête. `from` : l'instant où commencer. `onEnd` reçoit l'instant de l'arrêt, à redonner à `from` pour reprendre, ou `null` à la fin du morceau. `onNote` reçoit le rang de la note entendue, ou `null` |
+| `sound(midi)` | fait entendre une note, brièvement |
 
 ### Un morceau
 

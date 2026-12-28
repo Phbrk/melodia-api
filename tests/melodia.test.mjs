@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createSpectrum, peaks } from '../js/fft.js';
 import { analyze, chooseHarp, measures, changeNote, removeNote, replaceBar, staves, toAbc, toHarpTab, toMidi, toMusicXML, toSvg } from '../js/melodia.js';
-import { spell } from '../js/score.js';
+import { moveOnStaff, spell } from '../js/score.js';
 import { resample } from '../js/sound.js';
 
 const RATE = 22050, SCALE = [60, 62, 64, 65, 67, 69, 71, 72];
@@ -158,10 +158,17 @@ test('une mesure vient d’une autre piste, le reste ne bouge pas', () => {
   assert.throws(() => replaceBar(s, 0, 'orgue'));
 });
 
+test('glisser une note suit les degrés de la gamme', () => {
+  assert.deepEqual([1, 2, 3, -1, -7].map(n => moveOnStaff(64, n, 1)), [66, 67, 69, 62, 52]);   // en sol majeur, fa est dièse
+  assert.equal(moveOnStaff(71, -1, -3), 68);
+  assert.equal(moveOnStaff(60, -1, 0), 59);
+  assert.equal(moveOnStaff(61, 0, 0), 61);
+});
+
 test('changer et retirer une note', () => {
   const s = tracked();
   assert.equal(changeNote(s, 1, -12).notes[1].midi, 54);
-  assert.deepEqual(removeNote(s, 1).notes.slice(0, 2).map(n => [n.midi, n.ticks]), [[67, 24], [65, 24]]);
+  assert.deepEqual(removeNote(s, 1).notes.slice(0, 2).map(n => [n.midi, n.ticks]), [[67, 12], [65, 24]]);
   assert.equal(removeNote(s, 5).notes.length, 5);
   assert.equal(measures(removeNote(s, 5)).bars.length, measures(s).bars.length);
 });

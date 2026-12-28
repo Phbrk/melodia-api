@@ -41,6 +41,13 @@ function figures(at, ticks, parts) {
   return out;
 }
 
+/** La hauteur située `count` degrés plus haut (ou plus bas) sur la portée, avec les altérations de l'armure. */
+export function moveOnStaff(midi, count, fifths) {
+  if (!count) return midi;
+  const { letter, octave } = spell(midi, fifths), degree = octave * 7 + 'CDEFGAB'.indexOf(letter) + count, name = 'CDEFGAB'[(degree % 7 + 7) % 7];
+  return 12 * (Math.floor(degree / 7) + 1) + [0, 2, 4, 5, 7, 9, 11]['CDEFGAB'.indexOf(name)] + (signature(fifths)[name] ?? 0);
+}
+
 const pitchesOf = n => n.pitches ?? [n.midi];
 
 /** De quelle subdivision à quelle subdivision va la partition, en mesures entières. Toutes les pistes partagent ce cadre. */

@@ -30,6 +30,17 @@
       <button data-view="tracks" type="button" aria-pressed="false">Toutes les pistes</button>
     </div>
     <p id="aide"></p>
+    <div class="actions lecture">
+      <button id="jouer" type="button"><svg viewBox="0 0 16 16" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M4 2v12l10-6z"/></svg> <span>Lecture</span></button>
+      <button id="pas" type="button" aria-pressed="false">Pas à pas</button>
+      <select id="ecoutee" aria-label="Piste à jouer" hidden>
+        <option value="melody">la mélodie</option>
+        <option value="high">la voix du dessus</option>
+        <option value="low">la voix du dessous</option>
+        <option value="bass">la basse</option>
+      </select>
+      <button id="annuler" type="button" hidden>Annuler</button>
+    </div>
     <div id="portee"></div>
     <div id="correction" hidden>
       <button data-step="-1" type="button" aria-label="Note précédente">←</button>
@@ -39,17 +50,9 @@
       <button data-shift="1" type="button">+ ½ ton</button>
       <button data-shift="-12" type="button">− octave</button>
       <button data-shift="12" type="button">+ octave</button>
-      <button id="retirer" type="button">Retirer</button>
+      <button id="retirer" type="button">Supprimer</button>
     </div>
     <div class="actions">
-      <button id="jouer" type="button">Jouer</button>
-      <select id="ecoutee" aria-label="Piste à jouer" hidden>
-        <option value="melody">la mélodie</option>
-        <option value="high">la voix du dessus</option>
-        <option value="low">la voix du dessous</option>
-        <option value="bass">la basse</option>
-      </select>
-      <button id="annuler" type="button" hidden>Annuler la correction</button>
       <button data-format="musicxml" type="button">MusicXML</button>
       <button data-format="mid" type="button">MIDI</button>
       <button data-format="abc" type="button">ABC</button>

@@ -7,7 +7,7 @@ import { beats, cover, meter, onsets, tempo } from './rhythm.js';
 import { mixDown, normalize, RATE, resample } from './sound.js';
 
 export { toHarpTab, chooseHarp, HARPS } from './harp.js';
-export { chordName, keyName, measures, meterText, noteName, toAbc, toMidi, staves, toMusicXML } from './score.js';
+export { chordName, keyName, measures, meterText, moveOnStaff, noteName, toAbc, toMidi, staves, toMusicXML } from './score.js';
 export { changeNote, removeNote, replaceBar } from './edit.js';
 export { toSvg } from './staff.js';
 export { TICKS } from './quantize.js';
