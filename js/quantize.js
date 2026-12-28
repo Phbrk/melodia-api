@@ -8,6 +8,12 @@ export function beatAt(grid, time) {
   return i + (time - grid[i]) / (grid[i + 1] - grid[i]);
 }
 
+/** L'inverse : l'instant, en secondes, d'une place sur la grille. */
+export function timeAt(grid, beat) {
+  const i = Math.max(0, Math.min(grid.length - 2, Math.floor(beat)));
+  return grid[i] + (beat - i) * (grid[i + 1] - grid[i]);
+}
+
 /** Avance ou retard habituel des notes sur les temps, en temps. */
 function lag(places) {
   const off = places.map(p => p - Math.round(p)).filter(d => Math.abs(d) < .15).sort((a, b) => a - b);

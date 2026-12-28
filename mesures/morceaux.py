@@ -155,7 +155,7 @@ def write(song, lead_name, path, drums=True, micro=False, pad=False, seed=0):
     beats = [start + i * beat for i in range(int(at))]
     path.with_suffix(".json").write_text(json.dumps(dict(
         notes=truth, beats=beats, downs=beats[s["pickup"] % s["size"]::s["size"]], chords=chords, key=s["key"], size=s["size"],
-        bpm=s["bpm"], swing=bool(s.get("swing")))))
+        bpm=s["bpm"], basse=[(n.pitch, n.start, n.end) for n in bass.notes], swing=bool(s.get("swing")))))
 
 
 def main():

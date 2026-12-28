@@ -1,13 +1,14 @@
 // D'un morceau quelconque à sa mélodie : notes, accords, tonalité et mesures.
 // Aucune dépendance, ni au navigateur ni à un serveur : le son ne quitte pas l'appareil.
-import { change, chords, key, perBeat } from './harmony.js';
+import { bassLine, change, chords, key, perBeat } from './harmony.js';
 import { candidates, clean, lead, toNotes, tuning } from './melody.js';
-import { beatAt, division, quantize } from './quantize.js';
+import { beatAt, division, quantize, TICKS, timeAt } from './quantize.js';
 import { beats, cover, meter, onsets, tempo } from './rhythm.js';
 import { mixDown, normalize, RATE, resample } from './sound.js';
 
 export { toHarpTab, chooseHarp, HARPS } from './harp.js';
-export { chordName, keyName, measures, meterText, noteName, toAbc, toMidi, toMusicXML } from './score.js';
+export { chordName, keyName, measures, meterText, moveOnStaff, noteName, toAbc, toMidi, staves, toMusicXML } from './score.js';
+export { changeNote, removeNote, replaceBar } from './edit.js';
 export { toSvg } from './staff.js';
 export { TICKS } from './quantize.js';
 export const VERSION = '0.1.0';
@@ -22,8 +23,8 @@ export function analyze(channels, rate, { title = 'Sans titre' } = {}) {
   if (!x || x.length < 2 * RATE) return null;
   const duration = x.length / RATE, attack = onsets(x);
 
-  const line = lead(candidates(x)), shift = tuning(line);
-  const notes = clean(toNotes(x, line, shift, attack.all));
+  const heard = candidates(x), line = lead(heard), shift = tuning(line);
+  const written = l => clean(toNotes(x, l, shift, attack.all)), notes = written(line);
 
   let found = beats(attack.all, tempo(attack.all));
   const steady = found.length >= 4, grid = cover(found, duration);
@@ -35,9 +36,15 @@ export function analyze(channels, rate, { title = 'Sans titre' } = {}) {
   const { size, first } = meter(grid, attack.bass, change(presence), long);
   const harmony = chords(presence, first, size), parts = division(notes, grid);
   const gaps = grid.slice(1).map((b, i) => b - grid[i]).sort((a, b) => a - b);
+  // Les autres pistes : de quoi corriger la mélodie quand elle s'est trompée d'instrument.
+  const tracks = [
+    { id: 'high', notes: quantize(written(lead(heard, { high: .1 })), grid, parts) },
+    { id: 'low', notes: quantize(written(lead(heard, { high: -.06 })), grid, parts) },
+    { id: 'bass', notes: bassLine(presence).map(n => ({ midi: n.midi, start: timeAt(grid, n.beat), end: timeAt(grid, n.beat + n.beats), at: n.beat * TICKS, ticks: n.beats * TICKS })) },
+  ];
   return {
     title, duration, tempo: 60 / gaps[gaps.length >> 1], steady,
     size, parts, first, key: key(notes, harmony), tuning: Math.round(shift * 100),
-    beats: grid, notes: quantize(notes, grid, parts), chords: harmony,
+    beats: grid, notes: quantize(notes, grid, parts), chords: harmony, tracks,
   };
 }

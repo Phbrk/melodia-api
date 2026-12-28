@@ -39,6 +39,17 @@ export function perBeat(x, grid, shift) {
   return { full: mean('full'), low: mean('low') };
 }
 
+/** La basse, un temps à la fois : [{midi, beat, beats}]. L'octave est de convention, entre le mi et le mi bémol au-dessus. */
+export function bassLine({ low }) {
+  const tops = low.map(v => Math.max(...v)), usual = [...tops].sort((a, b) => a - b)[tops.length >> 1], out = [];
+  low.forEach((v, beat) => {
+    if (tops[beat] < Math.max(1e-6, .25 * usual)) return;
+    const midi = 40 + (v.indexOf(tops[beat]) + 8) % 12, last = out.at(-1);
+    if (last && last.midi === midi && last.beat + last.beats === beat) last.beats++; else out.push({ midi, beat, beats: 1 });
+  });
+  return out;
+}
+
 const unit = v => { const n = Math.hypot(...v) + 1e-6; return Array.from(v, a => a / n); };
 const dot = (a, b) => a.reduce((s, v, i) => s + v * b[i], 0);
 

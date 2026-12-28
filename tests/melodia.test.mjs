@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createSpectrum, peaks } from '../js/fft.js';
-import { analyze, chooseHarp, measures, toAbc, toHarpTab, toMidi, toMusicXML, toSvg } from '../js/melodia.js';
-import { spell } from '../js/score.js';
+import { analyze, chooseHarp, measures, changeNote, removeNote, replaceBar, staves, toAbc, toHarpTab, toMidi, toMusicXML, toSvg } from '../js/melodia.js';
+import { moveOnStaff, spell } from '../js/score.js';
 import { resample } from '../js/sound.js';
 
 const RATE = 22050, SCALE = [60, 62, 64, 65, 67, 69, 71, 72];
@@ -81,8 +81,8 @@ test('toutes les mesures sont pleines, quel que soit le découpage', () => {
     const s = song({ parts, size, first: next(size), notes, key: { tonic: 0, minor: false, fifths: next(13) - 6 } }), { bars } = measures(s);
     for (const bar of bars) assert.equal(bar.reduce((n, i) => n + i.ticks, 0), size * 12);
     const flat = bars.flat();
-    assert.deepEqual(flat.filter(i => i.midi !== null && !i.from).map(i => i.midi), notes.map(n => n.midi));
-    assert.equal(flat.filter(i => i.midi !== null).reduce((n, i) => n + i.ticks, 0), notes.reduce((n, i) => n + i.ticks, 0));
+    assert.deepEqual(flat.filter(i => i.pitches.length && !i.from).map(i => i.pitches[0]), notes.map(n => n.midi));
+    assert.equal(flat.filter(i => i.pitches.length).reduce((n, i) => n + i.ticks, 0), notes.reduce((n, i) => n + i.ticks, 0));
     for (const f of [toMusicXML, toSvg, toAbc]) assert.doesNotMatch(f(s), /undefined|NaN/);
   }
 });
@@ -123,4 +123,52 @@ test('la tablature garde la tonalité, ou transpose si l’harmonica est imposé
   assert.equal(toHarpTab(c, 'C'), 'Titre: Essai & <co>\nHarmonica: Do (C)\nPosition: 1\n\n4 -4 5 -5 | 6~\n');
   assert.equal(toHarpTab(c, 'G').split('\n').at(-2), '4 -4 5 -5 | 6~');
   assert.throws(() => toHarpTab(c, 'H'));
+});
+
+const tracked = (over = {}) => song({ beats: Array.from({ length: 13 }, (_, i) => i / 2), tracks: ['high', 'low', 'bass'].map((id, i) => ({ id, notes: [{ midi: 80 - 20 * i, at: 0, ticks: 60 }, { midi: 81 - 20 * i, at: 60, ticks: 60 }] })), ...over });
+
+test('l’analyse garde les autres pistes, et la basse suit la basse', () => {
+  const s = analyze(perform(TUNE, { bass: [36, 43, 41, 36] }), RATE);
+  assert.deepEqual(s.tracks.map(t => t.id), ['high', 'low', 'bass']);
+  assert.ok(s.tracks.every(t => t.notes.length));
+  assert.ok(s.tracks[2].notes.every(n => n.midi >= 40 && n.midi < 52));
+});
+
+test('toutes les portées ont les mêmes mesures, pleines', () => {
+  const s = tracked();
+  for (const view of ['melody', 'piano', 'tracks']) {
+    const bars = staves(s, view).map(v => measures(s, v.notes).bars);
+    for (const b of bars) { assert.equal(b.length, bars[0].length); for (const bar of b) assert.equal(bar.reduce((n, i) => n + i.ticks, 0), 48); }
+    assert.doesNotMatch(toSvg(s, { view, touch: true }) + toMusicXML(s, { view }), /undefined|NaN/);
+    assert.equal(String.fromCharCode(...toMidi(s, { view })).split('MTrk').length - 1, { melody: 3, piano: 3, tracks: 5 }[view]);
+  }
+  assert.throws(() => staves(s, 'orgue'));
+});
+
+test('la main gauche plaque les accords et les rejoue à chaque mesure', () => {
+  const [, left] = staves(tracked(), 'piano');
+  assert.deepEqual(left.notes.map(n => [n.pitches, n.at, n.ticks]), [[[43, 47, 50], 0, 48], [[43, 47, 50], 48, 48], [[50, 54, 57, 60], 96, 48]]);
+});
+
+test('une mesure vient d’une autre piste, le reste ne bouge pas', () => {
+  const s = tracked(), after = replaceBar(s, 1, 'high');
+  assert.deepEqual(after.notes.map(n => [n.midi, n.at, n.ticks]), [[67, 12, 12], [66, 24, 12], [65, 36, 12], [80, 48, 12], [81, 60, 36], [71, 96, 48]]);
+  assert.deepEqual([after.notes[3].start, after.notes[3].end], [2, 2.5]);
+  assert.equal(s.notes.length, 6);
+  assert.throws(() => replaceBar(s, 0, 'orgue'));
+});
+
+test('glisser une note suit les degrés de la gamme', () => {
+  assert.deepEqual([1, 2, 3, -1, -7].map(n => moveOnStaff(64, n, 1)), [66, 67, 69, 62, 52]);   // en sol majeur, fa est dièse
+  assert.equal(moveOnStaff(71, -1, -3), 68);
+  assert.equal(moveOnStaff(60, -1, 0), 59);
+  assert.equal(moveOnStaff(61, 0, 0), 61);
+});
+
+test('changer et retirer une note', () => {
+  const s = tracked();
+  assert.equal(changeNote(s, 1, -12).notes[1].midi, 54);
+  assert.deepEqual(removeNote(s, 1).notes.slice(0, 2).map(n => [n.midi, n.ticks]), [[67, 12], [65, 24]]);
+  assert.equal(removeNote(s, 5).notes.length, 5);
+  assert.equal(measures(removeNote(s, 5)).bars.length, measures(s).bars.length);
 });

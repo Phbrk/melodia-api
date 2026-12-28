@@ -76,11 +76,15 @@ export async function listen({ onLevel = () => {} } = {}) {
   };
 }
 
-/** Joue la mélodie trouvée, avec ses accords en fond, pour la comparer au morceau. Rend une fonction qui l'arrête. */
-export function play(song, { chords = true, onEnd = () => {} } = {}) {
-  const context = new AudioContext(), start = context.currentTime + .1, zero = song.notes[0]?.start ?? 0;
-  const tone = (midi, from, to, type, loud) => {
-    const o = context.createOscillator(), g = context.createGain(), a = start + Math.max(0, from - zero), b = start + to - zero;
+/**
+ * Joue la mélodie trouvée, avec ses accords en fond, pour la comparer au morceau. Rend une fonction qui l'arrête.
+ * `onNote` reçoit le rang de la note au moment où on l'entend, et `null` pendant un silence.
+ * `from` : l'instant du morceau où commencer. `onEnd` reçoit l'instant où on l'a arrêtée, pour reprendre, ou `null` si elle est allée au bout.
+ */
+export function play(song, { chords = true, onEnd = () => {}, onNote = () => {}, from = song.notes[0]?.start ?? 0 } = {}) {
+  const context = new AudioContext(), start = context.currentTime + .1, zero = from;
+  const tone = (midi, on, to, type, loud) => {
+    const o = context.createOscillator(), g = context.createGain(), a = start + Math.max(0, on - zero), b = start + to - zero;
     if (b <= a) return;
     o.type = type;
     o.frequency.value = 440 * 2 ** ((midi - 69) / 12);
@@ -95,8 +99,32 @@ export function play(song, { chords = true, onEnd = () => {} } = {}) {
   const last = song.notes.at(-1)?.end ?? 0;
   for (const n of song.notes) tone(n.midi, n.start, n.end, 'triangle', .3);
   if (chords) for (const c of song.chords) for (const d of c.quality === 'm' ? [0, 3, 7] : [0, 4, 7]) tone(48 + (c.root + d) % 12, song.beats[c.beat], Math.min(last, song.beats[c.beat + c.beats]), 'sine', .05);
-  let open = true;
-  const stop = () => { if (open) { open = false; clearTimeout(timer); context.close(); onEnd(); } };
-  const timer = setTimeout(stop, (last - zero + .4) * 1000);
+  let open = true, current = null, frame = 0;
+  const show = i => { if (i !== current) { current = i; onNote(i); } };
+  const place = () => context.currentTime - (context.outputLatency || 0) - start + zero;
+  const follow = () => {
+    const now = place(), i = song.notes.findIndex(n => n.start <= now && now < n.end);
+    show(i < 0 ? null : i);
+    frame = requestAnimationFrame(follow);
+  };
+  follow();
+  const close = at => { if (open) { open = false; clearTimeout(timer); cancelAnimationFrame(frame); context.close(); onEnd(at); } };
+  const stop = () => close(Math.max(zero, place()));
+  const timer = setTimeout(() => close(null), (last - zero + .4) * 1000);
   return stop;
+}
+
+let voice = null;
+/** Fait entendre une note, brièvement : pour savoir ce qu'on écrit. */
+export function sound(midi) {
+  voice ??= new AudioContext();
+  voice.resume();
+  const o = voice.createOscillator(), g = voice.createGain(), now = voice.currentTime;
+  o.type = 'triangle';
+  o.frequency.value = 440 * 2 ** ((midi - 69) / 12);
+  g.gain.setValueAtTime(.25, now);
+  g.gain.exponentialRampToValueAtTime(.001, now + .35);
+  o.connect(g).connect(voice.destination);
+  o.start(now);
+  o.stop(now + .35);
 }
