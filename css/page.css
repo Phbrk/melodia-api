@@ -70,7 +70,7 @@ select { background: var(--panneau); font-weight: 500; }
 .choisie, .jouee { fill: var(--teinte); stroke: var(--teinte); stroke-width: 2.5; }
 .choisie { --teinte: #ff7fa8; }
 .jouee { --teinte: var(--neon); }
-@media (hover: hover) { .zone[data-note]:not(.prise):hover, .zone:is([data-track="high"], [data-track="low"], [data-track="bass"]):hover { fill: #63b3c02e; } }
+@media (hover: hover) { .zone[data-note]:not(.prise):hover, .zone:is([data-track="detail"], [data-track="low"], [data-track="bass"]):hover { fill: #63b3c02e; } }
 #correction { display: grid; gap: .4rem; margin-top: .5rem; padding-top: .5rem; border-top: 2px solid var(--rose); }
 .rang { display: flex; gap: .4rem; }
 .rang button { flex: 1 1 0; padding-inline: .25rem; white-space: nowrap; }

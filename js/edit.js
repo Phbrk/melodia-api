@@ -10,7 +10,7 @@ const keep = (song, notes) => ({ ...song, box: frame(song), notes });
 /** Ce qui reste d'une note entre deux places. */
 const clip = (n, a, b) => { const at = Math.max(n.at, a), end = Math.min(n.at + n.ticks, b); return end > at ? { ...n, at, ticks: end - at } : null; };
 
-/** Remplace une mesure de la mélodie (`bar`, à partir de 0) par celle d'une autre piste ('high', 'low' ou 'bass'). */
+/** Remplace une mesure de la mélodie (`bar`, à partir de 0) par celle d'une autre piste ('detail', 'low' ou 'bass'). */
 export function replaceBar(song, bar, track) {
   const { begin, long } = frame(song), a = begin + bar * long, b = a + long, other = song.tracks.find(t => t.id === track);
   if (!other) throw new Error(`Piste inconnue : ${track}`);

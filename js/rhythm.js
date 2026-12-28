@@ -34,7 +34,7 @@ function scale(x) {
 /** Tempo, en temps par minute : l'intervalle auquel les attaques reviennent le plus régulièrement. */
 export function tempo(flux) {
   const mean = flux.reduce((a, b) => a + b, 0) / flux.length, x = flux.map(v => v - mean);
-  const last = Math.min(x.length - 1, Math.ceil(4 * 60 / 50 * FPS) + 1), like = new Float32Array(last + 2);
+  const last = Math.min(x.length - 1, Math.ceil(8 * 60 / 50 * FPS) + 1), like = new Float32Array(last + 2);
   for (let d = 0; d <= last; d++) {
     let sum = 0;
     for (let i = d; i < x.length; i++) sum += x[i] * x[i - d];
@@ -43,8 +43,9 @@ export function tempo(flux) {
   const at = d => { const i = Math.floor(d); return i >= last ? 0 : like[i] + (like[i + 1] - like[i]) * (d - i); };
   let best = 0, bpm = 100;
   for (let b = 50; b <= 200; b += .5) {
-    const d = 60 * FPS / b, prior = Math.exp(-.5 * (Math.log2(b / 105) / .7) ** 2);
-    const score = (at(d) + .5 * at(2 * d) + .25 * at(3 * d) + .25 * at(4 * d)) * prior;
+    const d = 60 * FPS / b, prior = Math.exp(-.5 * (Math.log2(b / 115) / .7) ** 2);
+    // Un vrai temps revient aussi tous les deux, quatre et huit temps, et ses moitiés s'entendent.
+    const score = (at(d) + at(2 * d) + .5 * at(3 * d) + at(4 * d) + at(8 * d) + .3 * at(d / 2)) * prior;
     if (score > best) { best = score; bpm = b; }
   }
   return bpm;

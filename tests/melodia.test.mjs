@@ -1,3 +1,4 @@
+import { idealize } from '../js/ideal.js';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createSpectrum, peaks } from '../js/fft.js';
@@ -110,11 +111,11 @@ test('la tablature garde la tonalité, ou transpose si l’harmonica est imposé
   assert.throws(() => toHarpTab(c, 'H'));
 });
 
-const tracked = (over = {}) => song({ beats: Array.from({ length: 13 }, (_, i) => i / 2), tracks: ['high', 'low', 'bass'].map((id, i) => ({ id, notes: [{ midi: 80 - 20 * i, at: 0, ticks: 60 }, { midi: 81 - 20 * i, at: 60, ticks: 60 }] })), ...over });
+const tracked = (over = {}) => song({ beats: Array.from({ length: 13 }, (_, i) => i / 2), tracks: ['detail', 'low', 'bass'].map((id, i) => ({ id, notes: [{ midi: 80 - 20 * i, at: 0, ticks: 60 }, { midi: 81 - 20 * i, at: 60, ticks: 60 }] })), ...over });
 
 test('l’analyse garde les autres pistes, et la basse suit la basse', () => {
   const s = analyze(perform(TUNE, { bass: [36, 43, 41, 36] }), RATE);
-  assert.deepEqual(s.tracks.map(t => t.id), ['high', 'low', 'bass']);
+  assert.deepEqual(s.tracks.map(t => t.id), ['detail', 'low', 'bass']);
   assert.ok(s.tracks.every(t => t.notes.length));
   assert.ok(s.tracks[2].notes.every(n => n.midi >= 40 && n.midi < 52));
 });
@@ -136,7 +137,7 @@ test('la main gauche plaque les accords et les rejoue à chaque mesure', () => {
 });
 
 test('une mesure vient d’une autre piste, le reste ne bouge pas', () => {
-  const s = tracked(), after = replaceBar(s, 1, 'high');
+  const s = tracked(), after = replaceBar(s, 1, 'detail');
   assert.deepEqual(after.notes.map(n => [n.midi, n.at, n.ticks]), [[67, 12, 12], [66, 24, 12], [65, 36, 12], [80, 48, 12], [81, 60, 36], [71, 96, 48]]);
   assert.deepEqual([after.notes[3].start, after.notes[3].end], [2, 2.5]);
   assert.equal(s.notes.length, 6);
@@ -222,4 +223,14 @@ test('un fichier WAV se relit', () => {
   const { rate, channels: [x] } = readWav(toWav(Float32Array.from([0, .5, -1]), 8000));
   assert.equal(rate, 8000);
   assert.deepEqual([...x].map(v => +v.toFixed(2)), [0, .5, -1]);
+});
+
+test('la mélodie proposée écarte les notes douteuses et ne touche pas aux autres', () => {
+  const beats = Array.from({ length: 9 }, (_, i) => i / 2), note = (midi, at, ticks, sure = 1) => ({ midi, at, ticks, sure, volume: 20, start: at / 24, end: (at + ticks) / 24 });
+  const notes = [note(72, 0, 12), note(76, 12, 12), note(61, 24, 3, .8), note(79, 27, 12), note(77, 42, 12), note(76, 54, 3), note(72, 57, 12)];
+  const out = idealize({ notes, beats, parts: 4, key: { tonic: 0, minor: false }, chords: [{ root: 0, quality: '', beat: 0, beats: 8 }] });
+  assert.deepEqual(out.map(n => [n.midi, n.at]), [[72, 0], [76, 12], [79, 27], [77, 42], [76, 54], [72, 57]]);   // sans le do dièse bref
+  assert.equal(out[1].ticks, 15);   // le petit trou est comblé
+  assert.equal(out[1].end, 27 / 24);
+  assert.equal(notes[1].ticks, 12);
 });
