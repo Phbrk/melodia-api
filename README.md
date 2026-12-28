@@ -9,6 +9,10 @@ L'outil entier pèse 47 ko compressé, plus 37 ko de polices, sans dépendance, 
 
 ## Essayer
 
+En ligne : https://melodia.phbrk.fr
+
+Sur ton ordinateur :
+
 ```
 npm start      # http://localhost:8080
 ```
@@ -19,8 +23,8 @@ Après une première visite, la page marche aussi hors ligne (`sw.js`).
 ## L'utiliser dans une autre appli
 
 ```js
-import { analyzeInBackground, listen } from 'https://…/js/browser.js';
-import { toSvg, toHarpTab } from 'https://…/js/melodia.js';
+import { analyzeInBackground, listen } from 'https://melodia.phbrk.fr/js/browser.js';
+import { toSvg, toHarpTab } from 'https://melodia.phbrk.fr/js/melodia.js';
 
 const mic = await listen({ onLevel: v => {} });      // au clic sur un bouton
 // … quand la personne appuie de nouveau :
