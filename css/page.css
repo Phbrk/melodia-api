@@ -41,3 +41,19 @@ button:hover, .fichier:hover { border-color: var(--vif); }
 #note { min-width: 3.5rem; text-align: center; }
 .actions { display: flex; flex-wrap: wrap; gap: .5rem; }
 pre { margin: .75rem 0; padding: 1rem; border: 1px solid var(--trait); border-radius: .5rem; overflow-x: auto; font: .95rem/1.7 ui-monospace, monospace; }
+
+/* Le pied de page de Harpsistant */
+.sign { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: .5rem .9rem; padding: 0 1rem 1.75rem; }
+.by { position: relative; flex: none; padding-block: 3px; }
+.by svg { display: block; width: 116px; height: 40px; }
+.by canvas { position: absolute; top: 3px; left: -9px; width: 134px; height: 40px; opacity: 0; pointer-events: none; color: var(--encre); }
+.glitch svg { opacity: 0; }
+.glitch canvas { opacity: 1; }
+.one { fill: var(--doux); }
+.two { fill: var(--vif); }
+.hid { fill: var(--doux); opacity: .3; }
+.cafe { display: inline-flex; align-items: center; gap: .5rem; min-height: 2.75rem; padding: .5rem .9rem; border: 1px solid var(--trait); border-radius: .5rem; color: inherit; font-weight: 600; text-decoration: none; }
+.cafe:hover { border-color: var(--vif); }
+.cafe svg { width: 1.25rem; height: 1.25rem; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.sign p { flex-basis: 100%; margin: 0; text-align: center; font-size: .85rem; color: var(--doux); }
+.sign p a { display: inline-block; padding: .6rem .25rem; color: var(--encre); font-weight: 600; }

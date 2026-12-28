@@ -1,6 +1,7 @@
 // La page d'essai : écouter, voir la partition, la jouer, l'emporter.
 import { analyzeInBackground, listen, play, readFile, sound } from './browser.js';
-import { changeNote, HARPS, meterText, moveOnStaff, noteName, removeNote, replaceBar, toAbc, toHarpTab, toMidi, toMusicXML, toSvg } from './melodia.js';
+import { changeNote, HARPS, meterText, moveOnStaff, noteName, removeNote, replaceBar, toAbc, toHarpTab, toMidi, toMusicXML, toSvg, VERSION } from './melodia.js';
+import { playSign } from './sign.js';
 
 const $ = id => document.getElementById(id), LONGEST = 180;
 let song = null, mic = null, silence = null, clock = null, view = 'melody', chosen = null, place = null, before = [];
@@ -230,3 +231,8 @@ for (const button of document.querySelectorAll('[data-format]')) button.onclick 
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 };
+
+// Pied de page. L'adresse n'est pas écrite en entier, pour ne pas la donner aux robots à spam.
+$('ecrire').removeAttribute('target');
+$('ecrire').href = `mailto:${['contact', 'phbrk.fr'].join('@')}?subject=${encodeURIComponent('Melodia : aide, bug ou idée')}&body=${encodeURIComponent(['', '', '', '---', `Melodia, version ${VERSION}`, navigator.userAgent].join('\r\n'))}`;
+playSign(document.querySelector('.sign svg'), document.querySelector('.sign canvas'));
