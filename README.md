@@ -5,7 +5,7 @@ Le résultat sort en portée, en MIDI, en MusicXML, en texte ABC ou en tablature
 Il existe aussi en version piano, à deux mains, et les autres pistes entendues restent à côté pour corriger la mélodie.
 
 Pas d'IA et pas de serveur : c'est du calcul classique, en JavaScript, qui tourne dans le navigateur du téléphone.
-L'outil entier pèse 40 ko compressé, sans dépendance, et le son ne quitte pas l'appareil.
+L'outil entier pèse 44 ko compressé, sans dépendance, et le son ne quitte pas l'appareil.
 
 ## Essayer
 
