@@ -8,7 +8,7 @@
 <meta name="theme-color" content="#10111c">
 <link rel="icon" href="img/icone.svg">
 <!-- « ?v » : à changer avec la page, pour ne pas la mélanger à un ancien fichier gardé par le navigateur. -->
-<link rel="stylesheet" href="css/page.css?v=3">
+<link rel="stylesheet" href="css/page.css?v=4">
 </head>
 <body>
 <header><h1>Melodia</h1></header>
@@ -30,28 +30,34 @@
       <button data-view="tracks" type="button" aria-pressed="false">Toutes les pistes</button>
     </div>
     <p id="aide"></p>
-    <div class="actions lecture">
-      <button id="jouer" type="button"><svg viewBox="0 0 16 16" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M4 2v12l10-6z"/></svg> <span>Lecture</span></button>
-      <button id="pas" type="button" aria-pressed="false">Pas à pas</button>
-      <select id="ecoutee" aria-label="Piste à jouer" hidden>
-        <option value="melody">la mélodie</option>
-        <option value="high">la voix du dessus</option>
-        <option value="low">la voix du dessous</option>
-        <option value="bass">la basse</option>
-      </select>
-      <button id="annuler" type="button" hidden>Annuler</button>
+    <div class="lecture">
+      <div class="actions">
+        <button id="jouer" type="button"><svg viewBox="0 0 16 16" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M4 2v12l10-6z"/></svg> <span>Lecture</span></button>
+        <button id="pas" type="button" aria-pressed="false">Pas à pas</button>
+        <select id="ecoutee" aria-label="Piste à jouer" hidden>
+          <option value="melody">la mélodie</option>
+          <option value="high">la voix du dessus</option>
+          <option value="low">la voix du dessous</option>
+          <option value="bass">la basse</option>
+        </select>
+        <button id="annuler" type="button" hidden>Annuler</button>
+      </div>
+      <div id="correction" hidden>
+        <div class="rang">
+          <button data-step="-1" type="button" aria-label="Note précédente">←</button>
+          <b id="note" aria-live="polite"></b>
+          <button data-step="1" type="button" aria-label="Note suivante">→</button>
+          <button id="retirer" type="button">Supprimer</button>
+        </div>
+        <div class="rang">
+          <button data-shift="-1" type="button">− ½ ton</button>
+          <button data-shift="1" type="button">+ ½ ton</button>
+          <button data-shift="-12" type="button">− octave</button>
+          <button data-shift="12" type="button">+ octave</button>
+        </div>
+      </div>
     </div>
     <div id="portee"></div>
-    <div id="correction" hidden>
-      <button data-step="-1" type="button" aria-label="Note précédente">←</button>
-      <b id="note" aria-live="polite"></b>
-      <button data-step="1" type="button" aria-label="Note suivante">→</button>
-      <button data-shift="-1" type="button">− ½ ton</button>
-      <button data-shift="1" type="button">+ ½ ton</button>
-      <button data-shift="-12" type="button">− octave</button>
-      <button data-shift="12" type="button">+ octave</button>
-      <button id="retirer" type="button">Supprimer</button>
-    </div>
     <div class="actions">
       <button data-format="musicxml" type="button">MusicXML</button>
       <button data-format="mid" type="button">MIDI</button>
@@ -69,6 +75,6 @@
   <p>Un bug, une idée, besoin d'aide ? <a id="ecrire" href="https://phbrk.fr" target="_blank" rel="noopener">M'écrire</a></p>
   <p>© 2026 Phbrk</p>
 </footer>
-<script type="module" src="js/page.js?v=3"></script>
+<script type="module" src="js/page.js?v=4"></script>
 </body>
 </html>

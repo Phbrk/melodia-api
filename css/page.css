@@ -12,7 +12,7 @@
 }
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
-body { margin: 0; min-height: 100vh; color: var(--encre); font: 500 18px/1.5 Rajdhani, 'Arial Narrow', sans-serif;
+body { margin: 0; overflow-anchor: none; min-height: 100vh; color: var(--encre); font: 500 18px/1.5 Rajdhani, 'Arial Narrow', sans-serif;
   background: radial-gradient(ellipse at 100% 30%, #ff2a6d14, #0000 55%), radial-gradient(ellipse at 0 80%, #00f0ff10, #0000 55%) var(--fond); }
 main { max-width: 56rem; margin: 0 auto; padding: 1.25rem 1rem 3rem; }
 header { --ville: calc(max(0px, 50vw - 28rem) + 180px); height: 64px; border-bottom: 2px solid #a89d4c; background: linear-gradient(90deg, #1c1229 var(--ville), #0000 calc(var(--ville) + 60px)), url(../img/ville.svg) var(--ville) 100% no-repeat, linear-gradient(#10111c, #2a1238); }
@@ -54,7 +54,7 @@ select { background: var(--panneau); font-weight: 500; }
 .vues [aria-pressed="true"] { background: var(--encre); color: var(--fond); font-weight: 700; }
 #pas[aria-pressed="true"] { background: var(--bouton); color: var(--fond); }
 .actions { display: flex; flex-wrap: wrap; gap: .5rem; }
-.lecture { position: sticky; top: 0; z-index: 1; margin-top: .5rem; padding: .5rem 0; background: var(--fond); }
+.lecture { position: sticky; top: 0; z-index: 1; margin-top: .5rem; margin-inline: -1rem; padding: .5rem 1rem; background: var(--fond); border-bottom: 1px solid var(--trait); }
 #jouer { display: inline-flex; align-items: center; gap: .5rem; min-width: 7rem; }
 
 /* La partition : en jaune vif la note qu'on entend, en rose sur fond rose la note choisie */
@@ -71,9 +71,11 @@ select { background: var(--panneau); font-weight: 500; }
 .choisie { --teinte: #ff7fa8; }
 .jouee { --teinte: var(--neon); }
 @media (hover: hover) { .zone[data-note]:not(.prise):hover, .zone:is([data-track="high"], [data-track="low"], [data-track="bass"]):hover { fill: #63b3c02e; } }
-#correction { position: sticky; bottom: 0; display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; margin-bottom: 1rem; padding: .75rem 0; background: var(--fond); border-top: 2px solid var(--rose); }
-#correction button { padding-inline: .7rem; }
-#note { min-width: 3rem; text-align: center; font-weight: 700; font-size: 1.2rem; color: #ff7fa8; }
+#correction { display: grid; gap: .4rem; margin-top: .5rem; padding-top: .5rem; border-top: 2px solid var(--rose); }
+.rang { display: flex; gap: .4rem; }
+.rang button { flex: 1 1 0; padding-inline: .25rem; white-space: nowrap; }
+.rang #retirer { flex-grow: 1.6; }
+#note { flex: 1 1 0; align-self: center; text-align: center; font-weight: 700; font-size: 1.2rem; color: #ff7fa8; }
 #retirer { border-color: #a84d75; color: var(--lien); }
 pre { margin: .75rem 0; padding: 1rem; background: var(--panneau); border-left: 4px solid var(--rose); overflow-x: auto; font: .95rem/1.7 ui-monospace, monospace; }
 
