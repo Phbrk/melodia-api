@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Melodia</title>
+<meta name="description" content="Écoute un morceau et en écrit la mélodie. Tout se passe sur l'appareil.">
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="css/page.css">
+</head>
+<body>
+<main>
+  <header>
+    <h1>Melodia</h1>
+    <p>Fais écouter un morceau, sa mélodie s'écrit. Le son ne quitte pas ton appareil.</p>
+  </header>
+
+  <section class="ecoute">
+    <button id="ecouter" type="button"><span id="niveau" aria-hidden="true"></span><b id="libelle">Écouter</b></button>
+    <p id="etat" role="status">Entre 20 secondes et 2 minutes suffisent.</p>
+    <label class="fichier">Choisir un fichier audio<input id="fichier" type="file" accept="audio/*,video/*"></label>
+  </section>
+
+  <section id="resultat" hidden>
+    <input id="titre" aria-label="Titre du morceau" value="Sans titre" maxlength="120">
+    <p id="infos"></p>
+    <div id="portee"></div>
+    <div class="actions">
+      <button id="jouer" type="button">Jouer la mélodie</button>
+      <button data-format="musicxml" type="button">MusicXML</button>
+      <button data-format="mid" type="button">MIDI</button>
+      <button data-format="abc" type="button">ABC</button>
+    </div>
+    <h2>Harmonica</h2>
+    <label class="harmonica">Tonalité <select id="harmonica"></select></label>
+    <pre id="tablature"></pre>
+    <div class="actions"><button id="copier" type="button">Copier pour Harpsistant</button></div>
+  </section>
+</main>
+<script type="module" src="js/page.js"></script>
+</body>
+</html>
