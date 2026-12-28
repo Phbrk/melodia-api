@@ -5,7 +5,7 @@ Le résultat sort en portée, en MIDI, en MusicXML, en texte ABC ou en tablature
 Il existe aussi en version piano, à deux mains, et les autres pistes entendues restent à côté pour corriger la mélodie.
 
 Pas d'IA et pas de serveur : c'est du calcul classique, en JavaScript, qui tourne dans le navigateur du téléphone.
-L'outil entier pèse 44 ko compressé, sans dépendance, et le son ne quitte pas l'appareil.
+L'outil entier pèse 45 ko compressé, sans dépendance, et le son ne quitte pas l'appareil.
 
 ## Essayer
 
@@ -57,7 +57,7 @@ Les corrections rendent un nouveau morceau sans toucher à l'ancien : pour annul
 | `listen({ onLevel })` | une promesse de `{ stop }` ; `stop()` coupe le micro et rend `{ channels, rate }` |
 | `readFile(file)` | une promesse de `{ channels, rate }`, pour un fichier audio ou vidéo que le navigateur sait lire |
 | `analyzeInBackground(channels, rate, options)` | une promesse du morceau, calculé sans figer l'écran |
-| `play(song, { chords, from, onEnd, onNote })` | joue la mélodie trouvée, et rend une fonction qui l'arrête. `from` : l'instant où commencer. `onEnd` reçoit l'instant de l'arrêt, à redonner à `from` pour reprendre, ou `null` à la fin du morceau. `onNote` reçoit le rang de la note entendue, ou `null` |
+| `play(song, { chords, from, onEnd, onNote })` | joue la mélodie et ses accords, d'un son de piano électrique calculé sur place (`voice.js`), et rend une fonction qui l'arrête. `from` : l'instant où commencer. `onEnd` reçoit l'instant de l'arrêt, à redonner à `from` pour reprendre, ou `null` à la fin du morceau. `onNote` reçoit le rang de la note entendue, ou `null` |
 | `sound(midi)` | fait entendre une note, brièvement |
 
 ### Un morceau
