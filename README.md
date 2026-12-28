@@ -1,1 +1,115 @@
-# melodia-api
+# Melodia
+
+Fais écouter un morceau, Melodia en écrit la mélodie : les notes, les accords, la tonalité, les mesures et le tempo.
+Le résultat sort en portée, en MIDI, en MusicXML, en texte ABC ou en tablature d'harmonica pour Harpsistant.
+
+Pas d'IA et pas de serveur : c'est du calcul classique, en JavaScript, qui tourne dans le navigateur du téléphone.
+L'outil entier pèse 30 ko compressé, sans dépendance, et le son ne quitte pas l'appareil.
+
+## Essayer
+
+```
+npm start      # http://localhost:8080
+```
+
+Le micro demande une adresse en `https` ou `localhost`. Les fichiers sont servis tels quels, sans compilation : GitHub Pages suffit.
+
+## L'utiliser dans une autre appli
+
+```js
+import { analyzeInBackground, listen } from 'https://…/js/browser.js';
+import { toSvg, toHarpTab } from 'https://…/js/melodia.js';
+
+const mic = await listen({ onLevel: v => {} });      // au clic sur un bouton
+// … quand la personne appuie de nouveau :
+const { channels, rate } = mic.stop();
+const song = await analyzeInBackground(channels, rate, { title: 'Mon morceau' });
+if (song) document.querySelector('#portee').innerHTML = toSvg(song);
+```
+
+Le dossier `js/` peut aussi être copié dans l'appli, ce qui lui permet de marcher hors ligne.
+
+### `js/melodia.js` : l'analyse et les formats (navigateur ou Node)
+
+| Fonction | Rend |
+| --- | --- |
+| `analyze(channels, rate, { title })` | un morceau (voir plus bas), ou `null` si le son est silencieux ou dure moins de deux secondes. `channels` : une `Float32Array`, ou un tableau d'une par voie |
+| `toSvg(song, { width })` | la portée, en texte SVG, de la couleur du texte autour |
+| `toMusicXML(song)`, `toAbc(song)` | la partition, en texte |
+| `toMidi(song)` | un fichier MIDI (`Uint8Array`), mélodie et accords sur deux pistes |
+| `toHarpTab(song, key)` | une tablature à importer dans Harpsistant. `key` : la tonalité de l'harmonica (`'C'`, `'Bb'`…, liste dans `HARPS`), quitte à transposer ; sans elle, l'harmonica le plus confortable, dans la tonalité du morceau |
+| `measures(song)` | les mesures complètes, silences et liaisons compris, pour écrire un autre format |
+| `noteName(midi, fifths)`, `chordName(chord, fifths)`, `keyName(key)`, `meterText(song)` | les noms à afficher |
+
+### `js/browser.js` : ce qui dépend du navigateur
+
+| Fonction | Rend |
+| --- | --- |
+| `listen({ onLevel })` | une promesse de `{ stop }` ; `stop()` coupe le micro et rend `{ channels, rate }` |
+| `readFile(file)` | une promesse de `{ channels, rate }`, pour un fichier audio ou vidéo que le navigateur sait lire |
+| `analyzeInBackground(channels, rate, options)` | une promesse du morceau, calculé sans figer l'écran |
+| `play(song, { chords, onEnd })` | joue la mélodie trouvée, et rend une fonction qui l'arrête |
+
+### Un morceau
+
+```js
+{
+  title: 'Mon morceau', duration: 31.2,       // secondes
+  tempo: 92,                                  // temps par minute
+  steady: true,                               // false : pas de pulsation nette, rythme approximatif
+  size: 3,                                    // temps par mesure
+  parts: 4,                                   // le temps se divise en 4, ou en 3 (6/8, 9/8, 12/8)
+  first: 1,                                   // rang, dans beats, du premier « un »
+  key: { tonic: 7, minor: false, fifths: 1 }, // sol majeur, un dièse
+  tuning: 5,                                  // écart avec le la 440, en centièmes de demi-ton
+  beats: [0.6, 1.25, …],                      // instant de chaque temps
+  notes: [{ midi: 67, start: 1.25, end: 2.5, sure: 0.98, at: 12, ticks: 24, volume: 30 }, …],
+  chords: [{ root: 7, quality: '', beat: 1, beats: 6 }, …],   // quality : '', 'm' ou '7'
+}
+```
+
+`at` et `ticks` sont la place et la durée écrites, en douzièmes de temps. Ajouter un instrument, c'est partir de `notes`
+et `chords` : la mélodie à la main droite et les accords à la main gauche pour un piano, par exemple.
+
+## Comment ça marche
+
+1. `sound.js` : une seule voie, 11 025 échantillons par seconde.
+2. `melody.js` : à chaque instant, les fréquences entendues votent pour les hauteurs dont elles peuvent être un harmonique. On suit ensuite le chemin le plus régulier, puis on le découpe en notes sans se laisser prendre au vibrato.
+3. `rhythm.js` : le tempo est l'intervalle auquel les attaques reviennent, et le premier temps, l'endroit où l'harmonie change et où les notes longues commencent.
+4. `harmony.js` : accords majeurs, mineurs et de septième, temps par temps, puis tonalité.
+5. `quantize.js`, `score.js`, `staff.js`, `harp.js` : la partition.
+
+C'est une écriture originale, à partir de principes publiés. Elle ne contient pas de code de l'extension MELODIA de l'université Pompeu Fabra, un autre outil du même nom.
+
+## Ce que ça vaut
+
+Mesuré sur 49 enregistrements fabriqués, dont la partition est connue : 7 airs, 5 instruments, avec accords, basse et le plus souvent batterie.
+Une note est juste si sa hauteur est exacte et son attaque à moins de 80 ms.
+
+| | Notes écrites qui sont justes | Vraies notes retrouvées |
+| --- | --- | --- |
+| Chant (voix de synthèse) | 86 % | 94 % |
+| Saxophone, sans batterie | 94 % | 97 % |
+| Flûte | 89 % | 87 % |
+| Violon | 78 % | 75 % |
+| Piano | 48 % | 60 % |
+| Tous | 82 % | 85 % |
+| Tous, son de téléphone simulé | 82 % | 88 % |
+
+Tempo juste partout, mesure 98 %, tonalité 94 %, accords 88 % du temps. L'analyse prend environ 2 % de la durée du morceau sur un ordinateur.
+
+**À savoir :** ces morceaux sont plus simples que de vrais disques, et les réglages ont été faits sur cinq des sept airs. Sur les deux autres, les notes tombent à 78 % et 79 %.
+Aucune vraie voix et aucun vrai disque n'ont encore été mesurés : il faut s'attendre à moins bien sur un mixage chargé, et le résultat reste un brouillon à corriger.
+Une mélodie noyée dans des instruments de même registre et de même force, comme au piano, est la limite de la méthode.
+
+## Développement
+
+```
+npm test                                  # les calculs, sans navigateur
+python mesures/morceaux.py dossier        # fabrique les morceaux d'essai (voir l'en-tête du fichier)
+npm run mesurer -- dossier                # mesure la qualité dessus
+```
+
+## Licences tierces
+
+Signes de musique (`js/glyphs.js`) : police Bravura, © Steinberg, [SIL Open Font License 1.1](LICENSE-bravura.txt).
