@@ -24,9 +24,32 @@
   <section id="resultat" hidden>
     <input id="titre" aria-label="Titre du morceau" value="Sans titre" maxlength="120">
     <p id="infos"></p>
+    <div class="vues" role="group" aria-label="Partition affichée">
+      <button data-view="melody" type="button" aria-pressed="true">Mélodie</button>
+      <button data-view="piano" type="button" aria-pressed="false">Piano</button>
+      <button data-view="tracks" type="button" aria-pressed="false">Toutes les pistes</button>
+    </div>
+    <p id="aide"></p>
     <div id="portee"></div>
+    <div id="correction" hidden>
+      <button data-step="-1" type="button" aria-label="Note précédente">←</button>
+      <b id="note" aria-live="polite"></b>
+      <button data-step="1" type="button" aria-label="Note suivante">→</button>
+      <button data-shift="-1" type="button">− ½ ton</button>
+      <button data-shift="1" type="button">+ ½ ton</button>
+      <button data-shift="-12" type="button">− octave</button>
+      <button data-shift="12" type="button">+ octave</button>
+      <button id="retirer" type="button">Retirer</button>
+    </div>
     <div class="actions">
-      <button id="jouer" type="button">Jouer la mélodie</button>
+      <button id="jouer" type="button">Jouer</button>
+      <select id="ecoutee" aria-label="Piste à jouer" hidden>
+        <option value="melody">la mélodie</option>
+        <option value="high">la voix du dessus</option>
+        <option value="low">la voix du dessous</option>
+        <option value="bass">la basse</option>
+      </select>
+      <button id="annuler" type="button" hidden>Annuler la correction</button>
       <button data-format="musicxml" type="button">MusicXML</button>
       <button data-format="mid" type="button">MIDI</button>
       <button data-format="abc" type="button">ABC</button>

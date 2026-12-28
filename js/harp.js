@@ -54,11 +54,11 @@ export function toHarpTab(song, key = null) {
     const out = [];
     for (const item of bar) {
       const i = index++;
-      if (item.midi === null) { if (!rested && item.ticks >= TICKS) { out.push(','); rested = true; } continue; }
+      if (!item.pitches.length) { if (!rested && item.ticks >= TICKS) { out.push(','); rested = true; } continue; }
       if (item.from) continue;
       let ticks = item.ticks;
       for (let j = i; flat[j].tied; j++) ticks += flat[j + 1].ticks;
-      const text = write(item.midi);
+      const text = write(item.pitches[0]);
       if (text) { out.push(text + (ticks >= 2 * TICKS ? '~' : '')); rested = false; }
     }
     texts.push(out.join(' '));

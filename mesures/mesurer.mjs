@@ -19,6 +19,13 @@ function match(truth, notes, pitched = true) {
   return pairs;
 }
 
+/** Part du temps où la basse trouvée a le bon nom de note. */
+function bass(truth, r) {
+  let good = 0, all = 0;
+  for (const [midi, a, b] of truth.basse ?? []) for (let t = a; t < b; t += .1, all++) good += r.tracks[2].notes.some(n => n.start <= t && t < n.end && (n.midi - midi) % 12 === 0);
+  return good / (all || 1);
+}
+
 const rows = readdirSync(folder).filter(f => f.endsWith('.wav') && f.includes(only)).sort().map(f => {
   const truth = JSON.parse(readFileSync(join(folder, f.replace('.wav', '.json')))), { rate, channels } = readWav(readFileSync(join(folder, f)));
   const began = performance.now(), r = analyze(channels, rate), spent = performance.now() - began;
@@ -33,7 +40,8 @@ const rows = readdirSync(folder).filter(f => f.endsWith('.wav') && f.includes(on
   }
   const bar = r.size === truth.size && truth.downs.some(d => r.beats.some((g, i) => (i - r.first) % r.size === 0 && Math.abs(g - d) < .07));
   return {
-    morceau: f.slice(0, -4), precision: hit / (r.notes.length || 1), rappel: hit / truth.notes.length,
+    morceau: f.slice(0, -4), precision: hit / (r.notes.length || 1), rappel: hit / truth.notes.length, pistes: truth.notes.filter((t, i) => pairs[i][1] || r.tracks.slice(0, 2).some(l => match([t], l.notes)[0][1])).length / truth.notes.length,
+    basse: bass(truth, r),
     attaques: match(truth.notes, r.notes, false).filter(p => p[1]).length / truth.notes.length, rythme: mean(steps),
     temps: 2 * near / (1 + Math.max(1, extra.length / truth.beats.length)), accords: good / all,
     tonalite: +(r.key.tonic === truth.key[0] && r.key.minor === truth.key[1]), mesure: +bar, grille: +((r.parts === 3) === truth.swing),

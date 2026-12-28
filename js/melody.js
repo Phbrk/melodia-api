@@ -7,9 +7,9 @@ import { createSpectrum, peaks } from './fft.js';
 import { RATE } from './sound.js';
 
 export const HOP = 128, FPS = RATE / HOP;                    // une trame toutes les 11,6 ms
-const SIZE = 2048;
-const LOW = 45, HIGH = 93, FINE = 5;                         // du la1 au la5 ; cinq cases par demi-ton
-const BINS = (HIGH - LOW) * FINE + 1, HARMONICS = 16, FADE = .82, KEPT = 8;
+const FINE = 5, HARMONICS = 16, FADE = .82, KEPT = 8;        // cinq cases par demi-ton, huit hauteurs gardées par trame
+const LOW = 45, HIGH = 93, SIZE = 2048;                      // du la1 au la5
+const BINS = (HIGH - LOW) * FINE + 1;
 
 const midiOf = hz => 69 + 12 * Math.log2(hz / 440);
 export const hzOf = midi => 440 * 2 ** ((midi - 69) / 12);
@@ -55,6 +55,7 @@ export function candidates(x) {
 /**
  * Le chemin le plus probable : {pitch, sure} par trame ; `sure` vaut 0 quand la mélodie se tait.
  * Un premier passage donne le registre du morceau, un second s'y tient.
+ * `high` : la préférence pour l'aigu. Forte, elle suit la voix du dessus ; négative, celle du dessous.
  */
 export function lead(found, tune = {}) {
   const line = follow(found, tune, null), heard = [];

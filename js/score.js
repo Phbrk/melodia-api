@@ -41,50 +41,85 @@ function figures(at, ticks, parts) {
   return out;
 }
 
+const pitchesOf = n => n.pitches ?? [n.midi];
+
+/** De quelle subdivision à quelle subdivision va la partition, en mesures entières. Toutes les pistes partagent ce cadre. */
+export function frame(song) {
+  if (song.box) return song.box;
+  const { size, first } = song, long = size * TICKS, origin = first * TICKS % long;
+  const all = [song.notes, ...(song.tracks ?? []).filter(t => t.id !== 'bass').map(t => t.notes)].flat();
+  if (!all.length) return null;
+  const from = Math.min(...all.map(n => n.at)), to = Math.max(...all.map(n => n.at + n.ticks));
+  return { begin: Math.floor((from - origin) / long) * long + origin, end: Math.ceil((to - origin) / long) * long + origin, long };
+}
+
 /**
- * Les mesures d'un morceau : pour chacune, une liste de {midi, ticks, tied, from, chord}.
- * `midi` null : silence. `tied` : liée à la suivante. `from` : suite d'une liaison. `chord` : accord qui commence là.
+ * Les mesures d'une piste (la mélodie sans précision) : pour chacune, une liste de {pitches, ticks, tied, from, chord, note}.
+ * `pitches` vide : silence. `tied` : liée à la suivante. `from` : suite d'une liaison. `chord` : accord qui commence là.
+ * `note` : rang de la note dans la piste.
  */
-export function measures(song) {
-  const { notes, size, parts, first, key } = song;
-  if (!notes.length) return { bars: [], begin: 0 };
-  const long = size * TICKS, origin = first * TICKS % long, last = notes.at(-1);
-  const begin = Math.floor((notes[0].at - origin) / long) * long + origin;
-  const end = Math.ceil((last.at + last.ticks - origin) / long) * long + origin;
-  const marks = new Map();
-  for (const c of song.chords) if (c.beat * TICKS < end) {
-    const at = Math.max(c.beat * TICKS, begin);
-    marks.set(at, chordName(c, key.fifths));
-  }
-  const spans = [];
+export function measures(song, notes = song.notes, { chords = notes === song.notes } = {}) {
+  const { parts, key } = song, box = frame(song);
+  if (!box) return { bars: [], begin: 0 };
+  const { begin, end, long } = box, marks = new Map(), spans = [];
+  if (chords) for (const c of song.chords) if (c.beat * TICKS < end && (c.beat + c.beats) * TICKS > begin) marks.set(Math.max(c.beat * TICKS, begin), chordName(c, key.fifths));
   let now = begin;
-  for (const n of notes) {
-    if (n.at > now) spans.push([null, now, n.at]);
-    spans.push([n.midi, n.at, n.at + n.ticks]);
-    now = n.at + n.ticks;
-  }
-  if (now < end) spans.push([null, now, end]);
+  notes.forEach((n, i) => {
+    const a = Math.max(n.at, now), b = Math.min(n.at + n.ticks, end);
+    if (b <= a) return;
+    if (a > now) spans.push([[], now, a]);
+    spans.push([pitchesOf(n), a, b, i]);
+    now = b;
+  });
+  if (now < end) spans.push([[], now, end]);
   const bars = Array.from({ length: (end - begin) / long }, () => []);
-  for (const [midi, a, b] of spans) {
-    const cuts = [a, b, ...marks.keys()].filter(c => c >= a && c <= b);
+  for (const [pitches, a, b, note = -1] of spans) {
+    const cuts = [a, b, ...marks.keys()].filter(c => c >= a && c <= b), sounds = pitches.length > 0;
     for (let c = begin; c < b; c += long) if (c > a) cuts.push(c);
     const edges = [...new Set(cuts)].sort((x, y) => x - y), pieces = [];
     for (let i = 0; i < edges.length - 1; i++) {
       let at = edges[i];
-      const whole = midi === null && edges[i + 1] - at === long;
+      const whole = !sounds && edges[i + 1] - at === long;
       for (const ticks of whole ? [long] : figures((at - begin) % long, edges[i + 1] - at, parts)) { pieces.push([at, ticks]); at += ticks; }
     }
     pieces.forEach(([at, ticks], i) => bars[Math.floor((at - begin) / long)].push({
-      midi, ticks, tied: midi !== null && i < pieces.length - 1, from: midi !== null && i > 0, chord: marks.get(at) ?? null,
+      pitches, ticks, note, tied: sounds && i < pieces.length - 1, from: sounds && i > 0, chord: marks.get(at) ?? null,
     }));
   }
   return { bars, begin };
 }
 
+/** L'accompagnement d'une main, pour un piano : chaque accord plaqué, rejoué à chaque mesure. */
+export function leftHand(song) {
+  const box = frame(song), out = [];
+  if (box) for (const c of song.chords) {
+    const root = 41 + (c.root + 7) % 12, end = Math.min(box.end, (c.beat + c.beats) * TICKS);
+    for (let at = Math.max(box.begin, c.beat * TICKS); at < end;) {
+      const next = Math.min(end, box.begin + (Math.floor((at - box.begin) / box.long) + 1) * box.long);
+      out.push({ pitches: QUALITIES[c.quality].map(d => root + d), at, ticks: next - at });
+      at = next;
+    }
+  }
+  return out;
+}
+
+export const TRACK_NAMES = { melody: 'Mélodie', high: 'Voix du dessus', low: 'Voix du dessous', bass: 'Basse', left: 'Main gauche' };
+
+/**
+ * Les portées d'une présentation : [{id, name, clef, notes, chords}].
+ * `view` : 'melody', la mélodie seule ; 'piano', mélodie à droite et accords à gauche ; 'tracks', toutes les pistes.
+ */
+export function staves(song, view = 'melody') {
+  const melody = { id: 'melody', clef: 'sol', notes: song.notes, chords: true };
+  const more = { melody: [], piano: [{ id: 'left', clef: 'fa', notes: view === 'piano' ? leftHand(song) : [] }], tracks: (song.tracks ?? []).map(t => ({ id: t.id, clef: t.id === 'bass' ? 'fa' : 'sol', notes: t.notes })) }[view];
+  if (!more) throw new Error(`Présentation inconnue : ${view}`);
+  return [melody, ...more].map(s => ({ chords: false, ...s, name: s.id === 'melody' && view === 'piano' ? 'Main droite' : TRACK_NAMES[s.id] }));
+}
+
 export const meterText = ({ size, parts }) => parts === 4 ? `${size}/4` : `${size * 3}/8`;
 const line = text => String(text).replace(/\s+/g, ' ').trim();
 
-/** Partition au format texte ABC. */
+/** Partition au format texte ABC : la mélodie et le nom des accords. */
 export function toAbc(song) {
   const { key, parts } = song, unit = parts === 4 ? 3 : 4, signed = signature(key.fifths);
   const bars = measures(song).bars.map(bar => {
@@ -94,9 +129,9 @@ export function toAbc(song) {
       if (at && at % TICKS === 0) text += ' ';
       if (item.chord) text += `"${item.chord}"`;
       const length = item.ticks === unit ? '' : item.ticks / unit;
-      if (item.midi === null) text += 'z' + length;
+      if (!item.pitches.length) text += 'z' + length;
       else {
-        const { letter, alter, octave } = spell(item.midi, key.fifths);
+        const { letter, alter, octave } = spell(item.pitches[0], key.fifths);
         if ((known[letter + octave] ?? signed[letter] ?? 0) !== alter) {
           text += { 0: '=', 1: '^', 2: '^^', '-1': '_', '-2': '__' }[alter];
           known[letter + octave] = alter;
@@ -122,47 +157,47 @@ export function figure(ticks, parts) {
 
 const xml = text => line(text).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 
-/** Partition au format MusicXML, que lisent MuseScore, Finale, Sibelius… */
-export function toMusicXML(song) {
-  const { key, parts, size } = song, quarter = parts === 4 ? 12 : 8;
-  const kinds = { '': 'major', m: 'minor', 7: 'dominant' };
-  const bars = measures(song).bars.map((bar, i) => {
-    let o = `<measure number="${i + 1}">`;
-    if (!i) {
-      o += `<attributes><divisions>${quarter}</divisions><key><fifths>${key.fifths}</fifths><mode>${key.minor ? 'minor' : 'major'}</mode></key>`
-        + `<time><beats>${parts === 4 ? size : size * 3}</beats><beat-type>${parts === 4 ? 4 : 8}</beat-type></time><clef><sign>G</sign><line>2</line></clef></attributes>`
-        + `<direction placement="above"><direction-type><metronome><beat-unit>quarter</beat-unit>${parts === 3 ? '<beat-unit-dot/>' : ''}`
-        + `<per-minute>${Math.round(song.tempo)}</per-minute></metronome></direction-type><sound tempo="${Math.round(song.tempo * TICKS / quarter)}"/></direction>`;
+/** Partition au format MusicXML, que lisent MuseScore, Finale, Sibelius… `view` : voir `staves`. */
+export function toMusicXML(song, { view = 'melody' } = {}) {
+  const { key, parts, size } = song, quarter = parts === 4 ? 12 : 8, kinds = { '': 'major', m: 'minor', 7: 'dominant' }, all = staves(song, view);
+  // Les deux mains du piano sont une seule partie, à deux portées.
+  const groups = view === 'piano' ? [{ name: 'Piano', staves: all }] : all.map(s => ({ name: s.name, staves: [s] }));
+  const write = (bar, staff, several) => bar.map(item => {
+    let o = '';
+    const where = `<voice>${staff}</voice>`, last = several ? `<staff>${staff}</staff>` : '', whole = !item.pitches.length && bar.length === 1;
+    if (item.chord) {
+      const [, letter, sign, quality] = /^([A-G])(#+|b+|)(.*)$/.exec(item.chord);
+      o += `<harmony><root><root-step>${letter}</root-step><root-alter>${sign[0] === 'b' ? -sign.length : sign.length}</root-alter></root><kind>${kinds[quality]}</kind></harmony>`;
     }
-    for (const item of bar) {
-      if (item.chord) {
-        const [, letter, sign, quality] = /^([A-G])(#+|b+|)(.*)$/.exec(item.chord);
-        o += `<harmony><root><root-step>${letter}</root-step><root-alter>${sign[0] === 'b' ? -sign.length : sign.length}</root-alter></root><kind>${kinds[quality]}</kind></harmony>`;
-      }
-      const whole = item.midi === null && bar.length === 1;
-      o += '<note>';
-      if (item.midi === null) o += whole ? '<rest measure="yes"/>' : '<rest/>';
-      else {
-        const { letter, alter, octave } = spell(item.midi, key.fifths);
-        o += `<pitch><step>${letter}</step>${alter ? `<alter>${alter}</alter>` : ''}<octave>${octave}</octave></pitch>`;
-      }
-      o += `<duration>${item.ticks}</duration>${item.from ? '<tie type="stop"/>' : ''}${item.tied ? '<tie type="start"/>' : ''}<voice>1</voice>`;
-      if (!whole) { const [type, dots] = figure(item.ticks, parts); o += `<type>${type}</type>${'<dot/>'.repeat(dots)}`; }
-      if (item.from || item.tied) o += `<notations>${item.from ? '<tied type="stop"/>' : ''}${item.tied ? '<tied type="start"/>' : ''}</notations>`;
-      o += '</note>';
-    }
-    return o + '</measure>';
+    const [type, dots] = whole ? [] : figure(item.ticks, parts), shape = whole ? '' : `<type>${type}</type>${'<dot/>'.repeat(dots)}`;
+    if (!item.pitches.length) return `${o}<note>${whole ? '<rest measure="yes"/>' : '<rest/>'}<duration>${item.ticks}</duration>${where}${shape}${last}</note>`;
+    item.pitches.forEach((midi, i) => {
+      const { letter, alter, octave } = spell(midi, key.fifths);
+      o += `<note>${i ? '<chord/>' : ''}<pitch><step>${letter}</step>${alter ? `<alter>${alter}</alter>` : ''}<octave>${octave}</octave></pitch>`
+        + `<duration>${item.ticks}</duration>${item.from ? '<tie type="stop"/>' : ''}${item.tied ? '<tie type="start"/>' : ''}${where}${shape}${last}`
+        + (item.from || item.tied ? `<notations>${item.from ? '<tied type="stop"/>' : ''}${item.tied ? '<tied type="start"/>' : ''}</notations>` : '') + '</note>';
+    });
+    return o;
+  }).join('');
+  const clef = (s, i, several) => `<clef${several ? ` number="${i + 1}"` : ''}><sign>${s.clef === 'fa' ? 'F' : 'G'}</sign><line>${s.clef === 'fa' ? 4 : 2}</line></clef>`;
+  const body = groups.map((g, p) => {
+    const several = g.staves.length > 1, columns = g.staves.map(s => measures(song, s.notes, { chords: s.chords }).bars);
+    const bars = columns[0].map((_, i) => `<measure number="${i + 1}">${i ? '' : `<attributes><divisions>${quarter}</divisions><key><fifths>${key.fifths}</fifths><mode>${key.minor ? 'minor' : 'major'}</mode></key>`
+      + `<time><beats>${parts === 4 ? size : size * 3}</beats><beat-type>${parts === 4 ? 4 : 8}</beat-type></time>${several ? `<staves>${g.staves.length}</staves>` : ''}${g.staves.map((s, j) => clef(s, j, several)).join('')}</attributes>`
+      + (p ? '' : `<direction placement="above"><direction-type><metronome><beat-unit>quarter</beat-unit>${parts === 3 ? '<beat-unit-dot/>' : ''}`
+        + `<per-minute>${Math.round(song.tempo)}</per-minute></metronome></direction-type><sound tempo="${Math.round(song.tempo * TICKS / quarter)}"/></direction>`)}`
+      + columns.map((c, j) => (j ? `<backup><duration>${size * TICKS}</duration></backup>` : '') + write(c[i], j + 1, several)).join('') + '</measure>');
+    return `<part id="P${p + 1}">\n${bars.join('\n')}\n</part>`;
   });
   return '<?xml version="1.0" encoding="UTF-8"?>\n'
     + '<!DOCTYPE score-partwise PUBLIC "-//Recordare//DTD MusicXML 4.0 Partwise//EN" "http://www.musicxml.org/dtds/partwise.dtd">\n'
     + `<score-partwise version="4.0"><work><work-title>${xml(song.title)}</work-title></work>`
-    + `<part-list><score-part id="P1"><part-name>Mélodie</part-name></score-part></part-list><part id="P1">\n${bars.join('\n')}\n</part></score-partwise>\n`;
+    + `<part-list>${groups.map((g, p) => `<score-part id="P${p + 1}"><part-name>${g.name}</part-name></score-part>`).join('')}</part-list>${body.join('\n')}</score-partwise>\n`;
 }
 
-/** Fichier MIDI (Uint8Array) : la mélodie sur une piste, les accords sur une autre. */
-export function toMidi(song) {
-  const { key, parts, size } = song, { bars, begin } = measures(song), scale = parts === 4 ? 40 : 60;   // 480 divisions par noire
-  const end = begin + bars.length * size * TICKS;
+/** Fichier MIDI (Uint8Array), une piste par portée. `view` : voir `staves` ; 'melody' y ajoute les accords. */
+export function toMidi(song, { view = 'melody' } = {}) {
+  const { key, parts, size } = song, { begin, end } = frame(song) ?? { begin: 0, end: 0 }, scale = parts === 4 ? 40 : 60;   // 480 divisions par noire
   const number = (n, bytes) => Array.from({ length: bytes }, (_, i) => n >> 8 * (bytes - 1 - i) & 255);
   const delta = n => { const out = [n & 127]; while (n >>= 7) out.unshift(n & 127 | 128); return out; };
   const chunk = events => {
@@ -171,13 +206,14 @@ export function toMidi(song) {
     body.push(0, 0xff, 0x2f, 0);
     return [0x4d, 0x54, 0x72, 0x6b, ...number(body.length, 4), ...body];
   };
-  const play = (channel, speed, groups) => groups.flatMap(([pitches, a, b]) => pitches.flatMap(p => [
-    [(a - begin) * scale, 1, [0x90 | channel, p, speed]], [(b - begin) * scale, 0, [0x80 | channel, p, 0]]]));
+  const play = (channel, speed, notes) => notes.flatMap(n => {
+    const a = Math.max(begin, n.at), b = Math.min(end, n.at + n.ticks);
+    return b <= a ? [] : pitchesOf(n).flatMap(p => [[(a - begin) * scale, 1, [0x90 | channel, p, speed]], [(b - begin) * scale, 0, [0x80 | channel, p, 0]]]);
+  });
   const head = [
     [0, 0, [0xff, 0x51, 3, ...number(Math.round(60e6 / song.tempo * (parts === 4 ? 1 : 2 / 3)), 3)]],
     [0, 0, [0xff, 0x58, 4, parts === 4 ? size : size * 3, parts === 4 ? 2 : 3, 24, 8]],
     [0, 0, [0xff, 0x59, 2, key.fifths & 255, +key.minor]]];
-  const chords = song.chords.map(c => [QUALITIES[c.quality].map(d => 48 + (c.root + d) % 12), Math.max(begin, c.beat * TICKS), Math.min(end, (c.beat + c.beats) * TICKS)]).filter(c => c[2] > c[1]);
-  const tracks = [head, play(0, 96, song.notes.map(n => [[n.midi], n.at, n.at + n.ticks])), play(1, 56, chords)].map(chunk);
+  const lines = staves(song, view === 'melody' ? 'piano' : view), tracks = [head, ...lines.map((s, i) => play(i, i ? 60 : 96, s.notes))].map(chunk);
   return Uint8Array.from([0x4d, 0x54, 0x68, 0x64, ...number(6, 4), ...number(1, 2), ...number(tracks.length, 2), ...number(480, 2), ...tracks.flat()]);
 }
