@@ -73,6 +73,28 @@ test('mesure devinée, pause d’une mesure entière et triolet', () => {
   assert.equal(wrongBars(r.staves, '4/4').length, 4);
 });
 
+test('petite image du web, aux lignes plus fines qu’un pixel', () => {
+  const { image, at } = draw(TUNE, { small: .25 }), r = readSheet(image);
+  assert.ok(image.w < 250);
+  assert.deepEqual(r.staves.map(s => s.notes.map(n => n.step)), at);
+  assert.ok(r.staves.every(s => s.notes.every(n => n.ticks === 24)));
+});
+
+for (const small of [1, .25]) test(`d’un accord, il reste la note du haut${small < 1 ? ', petite image' : ''}`, () => {
+  const { image } = draw([[{ s: 8, under: [6] }, 7, 7, 5, '|', { s: 7, kind: 'half', under: [4] }, { s: 9, under: [7] }, 5]], { small }), [staff] = readSheet(image).staves;
+  assert.deepEqual(staff.notes.map(n => [n.step, n.ticks]), [[8, 24], [7, 24], [7, 24], [5, 24], [7, 48], [9, 24], [5, 24]]);
+});
+
+test('une portée qui passe de la clé de fa à la clé de sol se lit en deux morceaux', () => {
+  const { staves } = readSheet(draw([['fa', 4, 5, 6, 5, 'sol', '|', 7, 6, 5, 6, '|', 7, 7]]).image);
+  assert.deepEqual(staves.map(s => [s.clef, s.notes.map(n => n.step)]), [['fa', [4, 5, 6, 5]], ['sol', [7, 6, 5, 6, 7, 7]]]);
+});
+
+test('trois doubles croches de trop : un triolet', () => {
+  const r = readSheet(draw([[5, 5, 5, 5, '|', { beam: [5, 6, 7], two: true }, { beam: [5, 5] }, 5, 5, '|', 5, 5, 5, 5]]).image);
+  assert.deepEqual(r.staves[0].notes.slice(4, 9).map(n => n.ticks), [6, 6, 6, 12, 12]);
+});
+
 test('une page blanche ne donne aucune note', () => {
   assert.equal(readSheet({ data: new Uint8Array(800 * 600).fill(235), w: 800, h: 600 }).staves.length, 0);
 });

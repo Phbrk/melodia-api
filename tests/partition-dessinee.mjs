@@ -1,10 +1,13 @@
 // Partition dessinée ici même, pour essayer la lecture d'une photo sans garder d'image dans le dépôt.
+import { resize } from '../js/omr.js';
+
 const SP = 16, LEFT = 60, WIDE = 800;
 /**
  * `lines` : par portée, une suite de degrés (0 : ligne du bas), '|' pour une barre, '_' pour un vide. Une note peut aussi être
- * {s, kind: 'half', dot, flag} ou {beam: [degrés], two} ; un silence, {rest: 'half'|'whole'}.
+ * {s, kind: 'half', dot, under: [degrés plus graves du même accord]} ou {beam: [degrés], two} ; un silence, {rest: 'half'|'whole'}.
+ * 'fa' en tête de portée et 'sol' plus loin : des clés grossières, de la bonne taille. `small` : l'image réduite d'autant, aux lignes pâles.
  */
-export function draw(lines, { tilt = 0, shade = 0 } = {}) {
+export function draw(lines, { tilt = 0, shade = 0, small = 1 } = {}) {
   const w = WIDE + 2 * LEFT, h = 160 + lines.length * 220, ink = new Uint8Array(w * h);
   const dot = (x, y, v = 1) => { x = Math.round(x); y = Math.round(y + (x - w / 2) * tilt); if (x >= 0 && y >= 0 && x < w && y < h) ink[y * w + x] = v; };
   const box = (x0, y0, x1, y1) => { for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) dot(x, y); };
@@ -22,6 +25,8 @@ export function draw(lines, { tilt = 0, shade = 0 } = {}) {
     for (const s of line) {
       if (s === '|') { box(x, low - 4 * SP, x + 3, low); x += 45; continue; }
       if (s === '_') { x += 50; continue; }
+      if (s === 'fa') { box(LEFT + 25, low - 4 * SP, LEFT + 55, low - 1.2 * SP); continue; }
+      if (s === 'sol') { box(x, low - 4.8 * SP, x + 27, low); x += 45; continue; }
       if (s.rest) { const top = low - (s.rest === 'whole' ? 3 : 2.5) * SP; box(x - 10, top, x + 10, top + SP / 2); x += 50; continue; }
       if (s.beam) {
         const y = d => low - d * SP / 2, tip = Math.max(...s.beam.map(y)) + 3.5 * SP, from = x;
@@ -33,6 +38,7 @@ export function draw(lines, { tilt = 0, shade = 0 } = {}) {
       oval(x, y);
       if (note.kind === 'half') oval(x, y, .3, 0);
       if (note.s >= 4) box(x - 9, y, x - 7, y + 3.5 * SP); else box(x + 7, y - 3.5 * SP, x + 9, y);
+      for (const u of note.under ?? []) { oval(x, low - u * SP / 2); if (note.kind === 'half') oval(x, low - u * SP / 2, .3, 0); }
       if (note.dot) box(x + 18, y - (note.s % 2 ? 3 : 11), x + 24, y + (note.s % 2 ? 3 : -5));
       seen.push(note.s); x += 50;
     }
@@ -40,5 +46,5 @@ export function draw(lines, { tilt = 0, shade = 0 } = {}) {
   });
   // Papier gris, plus sombre d'un côté si `shade`.
   const data = Uint8Array.from(ink, (v, i) => (v ? 40 : 235) * (1 - shade * (i % w) / w));
-  return { image: { data, w, h }, at };
+  return { image: small === 1 ? { data, w, h } : resize({ data, w, h }, small), at };
 }
