@@ -61,7 +61,7 @@ Les corrections rendent un nouveau morceau sans toucher à l'ancien : pour annul
 
 | Fonction | Rend |
 | --- | --- |
-| `listen({ onLevel })` | une promesse de `{ stop }` ; `stop()` coupe le micro et rend `{ channels, rate }` |
+| `listen({ onLevel })` | une promesse de `{ stop }` ; `stop()` coupe le micro et rend `{ channels, rate }`. L'écran reste allumé pendant l'écoute, et le son est réduit au fur et à mesure : environ 2,6 Mo par minute |
 | `readFile(file)` | une promesse de `{ channels, rate }`, pour un fichier audio ou vidéo que le navigateur sait lire |
 | `analyzeInBackground(channels, rate, options)` | une promesse du morceau, calculé sans figer l'écran |
 | `play(song, { chords, from, onEnd, onNote })` | joue la mélodie et ses accords, d'un son de piano électrique calculé sur place (`voice.js`), et rend une fonction qui l'arrête. `from` : l'instant où commencer. `onEnd` reçoit l'instant de l'arrêt, à redonner à `from` pour reprendre, ou `null` à la fin du morceau. `onNote` reçoit le rang de la note entendue, ou `null` |
