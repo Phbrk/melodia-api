@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { barTicks, beamGroups, cutBars, fifthsOf, figureName, figuresOf, QUARTER } from '../js/figures.js';
-import { joinPages, readSheet, wrongBars } from '../js/omr.js';
+import { joinPages, rekey, readSheet, wrongBars } from '../js/omr.js';
 import { draw } from './partition-dessinee.mjs';
 
 const list = text => { // « 1 1/2 | 2 / 1 » : durées en noires, barres, fins de ligne, « [ » pour une nouvelle partie
@@ -83,11 +83,27 @@ test('petite image du web, aux lignes plus fines qu’un pixel', () => {
 for (const small of [1, .25]) test(`d’un accord, il reste la note du haut${small < 1 ? ', petite image' : ''}`, () => {
   const { image } = draw([[{ s: 8, under: [6] }, 7, 7, 5, '|', { s: 7, kind: 'half', under: [4] }, { s: 9, under: [7] }, 5]], { small }), [staff] = readSheet(image).staves;
   assert.deepEqual(staff.notes.map(n => [n.step, n.ticks]), [[8, 24], [7, 24], [7, 24], [5, 24], [7, 48], [9, 24], [5, 24]]);
+  // Les autres notes de l'accord restent à part, pour qui sait les jouer.
+  assert.deepEqual(staff.notes.map(n => n.under ?? null), [[{ step: 6, acc: null }], null, null, null, [{ step: 4, acc: null }], [{ step: 7, acc: null }], null]);
 });
 
 test('une portée qui passe de la clé de fa à la clé de sol se lit en deux morceaux', () => {
   const { staves } = readSheet(draw([['fa', 4, 5, 6, 5, 'sol', '|', 7, 6, 5, 6, '|', 7, 7]]).image);
   assert.deepEqual(staves.map(s => [s.clef, s.notes.map(n => n.step)]), [['fa', [4, 5, 6, 5]], ['sol', [7, 6, 5, 6, 7, 7]]]);
+});
+
+test('l’espace entre deux barres de croches n’est pas une blanche', () => {
+  // Deux notes hautes, hampes vers le bas : l'espace blanc entre leurs barres a presque la forme d'une tête.
+  for (const steps of [[8, 8], [9, 8], [8, 9], [7, 7, 7, 7]]) {
+    const { staves } = readSheet(draw([[{ beam: steps, two: true }, 5, 5, 5]]).image);
+    assert.deepEqual(staves[0].notes.map(n => n.step), [...steps, 5, 5, 5]);
+  }
+});
+
+test('plusieurs pages et une armure commune : l’accord garde ses hauteurs', () => {
+  const s = { clef: 'sol', x0: 0, x1: 100, bars: [], rests: [], notes: [{ x: 10, step: 8, acc: null, ticks: 24, under: [{ step: 5, acc: null }, { step: 1, acc: null }] }] };
+  rekey(s, 0, 1);
+  assert.deepEqual([s.notes[0].acc, s.notes[0].under.map(n => n.acc)], [0, [null, 0]]);
 });
 
 test('trois doubles croches de trop : un triolet', () => {
