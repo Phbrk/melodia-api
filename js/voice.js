@@ -58,7 +58,7 @@ export function createVoice(context) {
 /** Programme la mélodie à partir de l'instant `from` du morceau, `start` étant l'heure du départ dans `context`. */
 export function schedule(voice, song, { start, from, chords }) {
   const place = (a, b, midi, loud, late = 0) => { if (b > from) voice.note(midi, start + Math.max(0, a - from) + late, start + b - from, loud); };
-  for (const n of song.notes) place(n.start, n.end, n.midi, .3);
+  for (const n of song.notes) if (!n.muted) place(n.start, n.end, n.midi, .3);
   const last = song.notes.at(-1)?.end ?? 0;
   if (chords) for (const c of leftHand(song)) {
     const a = timeAt(song.beats, c.at / TICKS), b = Math.min(last, timeAt(song.beats, (c.at + c.ticks) / TICKS));

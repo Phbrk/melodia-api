@@ -4,7 +4,7 @@ import { TICKS, timeAt } from './quantize.js';
 
 const MAJOR = [0, 2, 4, 5, 7, 9, 11], MINOR = [0, 2, 3, 5, 7, 8, 10, 11];
 // Ce que coûtent, sur une confiance de 0 à 1 : sortir de l'harmonie, faire un saut isolé, être très brève. Et le minimum pour rester.
-const SOUR = .5, LEAP = .5, BRIEF = .55, KEEP = .5;
+const SOUR = .35, LEAP = .5, BRIEF = .8, KEEP = .4;
 
 /** La hauteur va-t-elle avec la tonalité, ou avec l'accord de ce moment ? */
 function fits(n, { key, chords }) {

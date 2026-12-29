@@ -30,3 +30,8 @@ export function changeNote(song, index, shift) {
 export function removeNote(song, index) {
   return keep(song, song.notes.filter((_, i) => i !== index));
 }
+
+/** Rend une note muette, ou lui rend le son. Elle reste sur la partition, mais ne se joue plus et ne s'exporte pas. */
+export function muteNote(song, index) {
+  return keep(song, song.notes.map((n, i) => i === index ? { ...n, muted: !n.muted } : n));
+}

@@ -101,6 +101,19 @@ test('supprimer et décaler une note, puis tout annuler', async () => {
   assert.ok(await page.isHidden('#annuler'));
 });
 
+test('une note se coupe et retrouve le son, sans quitter la partition', async () => {
+  await open();
+  const first = await tab();
+  await choose(2);
+  await page.click('#muet');
+  assert.equal(await heads(), TUNE.length);
+  assert.equal(await page.locator('.muette').count(), 1);
+  assert.equal(await page.getAttribute('#muet', 'aria-pressed'), 'true');
+  assert.notEqual(await tab(), first);
+  await page.click('#muet');
+  assert.equal(await tab(), first);
+});
+
 test('une mesure d’une autre piste remplace celle de la mélodie', async () => {
   await open();
   await page.click('[data-view="tracks"]');

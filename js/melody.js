@@ -200,7 +200,7 @@ export function toNotes(x, line, shift, attacks) {
   }
   // Même hauteur, mais une attaque et tous les harmoniques qui remontent : la note est rejouée.
   function replayed(t, start) {
-    if (t - start < 8 || t + 8 > T || rise[t] < 10.5 || rise[t] <= rise[t + 1]) return false;
+    if (t - start < 8 || t + 8 > T || rise[t] < 9 || rise[t] <= rise[t + 1]) return false;
     return rise[t] === Math.max(...rise.subarray(t - 3, t + 4)) && Math.max(...attacks.subarray(t - 1, t + 6)) > 1.3;
   }
   // Trop court pour être une note : une attaque prise par en dessous, donc le début de la suivante.

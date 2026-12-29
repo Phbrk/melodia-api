@@ -2,7 +2,7 @@ import { idealize } from '../js/ideal.js';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createSpectrum, peaks } from '../js/fft.js';
-import { analyze, chooseHarp, HARPS, measures, meterText, changeNote, removeNote, replaceBar, staves, toAbc, toHarpTab, toMidi, toMusicXML, toSvg } from '../js/melodia.js';
+import { analyze, chooseHarp, HARPS, measures, meterText, changeNote, muteNote, removeNote, replaceBar, staves, toAbc, toHarpTab, toMidi, toMusicXML, toSvg } from '../js/melodia.js';
 import { moveOnStaff, spell } from '../js/score.js';
 import { beatAt, timeAt } from '../js/quantize.js';
 import { resample } from '../js/sound.js';
@@ -233,4 +233,14 @@ test('la mélodie proposée écarte les notes douteuses et ne touche pas aux aut
   assert.equal(out[1].ticks, 15);   // le petit trou est comblé
   assert.equal(out[1].end, 27 / 24);
   assert.equal(notes[1].ticks, 12);
+});
+
+test('une note muette reste sur la partition, mais ne s’exporte pas', () => {
+  const s = tracked(), quiet = muteNote(s, 1), gone = removeNote(s, 1);
+  assert.equal(quiet.notes.length, 6);
+  for (const make of [toAbc, toMusicXML, toMidi, toHarpTab]) assert.deepEqual(make(quiet), make(gone));
+  assert.match(toSvg(quiet, { touch: true }), /data-head="1" data-of="melody" class="muette"/);
+  assert.doesNotMatch(toSvg(s, { touch: true }), /muette/);
+  assert.equal(changeNote(quiet, 1, 1).notes[1].muted, true);
+  assert.equal(toAbc(muteNote(quiet, 1)), toAbc(s));
 });

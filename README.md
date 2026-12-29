@@ -46,6 +46,7 @@ Le dossier `js/` peut aussi être copié dans l'appli, ce qui lui permet de marc
 | `toAbc(song)` | la mélodie et le nom des accords, en texte |
 | `replaceBar(song, bar, track)` | le morceau dont une mesure de la mélodie (à partir de 0) vient d'une autre piste |
 | `changeNote(song, index, shift)`, `removeNote(song, index)` | le morceau dont une note de la mélodie est déplacée de `shift` demi-tons, ou supprimée |
+| `muteNote(song, index)` | le morceau dont une note de la mélodie devient muette (`muted: true`), ou retrouve le son. Elle reste en gris sur la partition, mais ne se joue pas et ne part ni dans les fichiers ni dans la tablature |
 | `moveOnStaff(midi, count, fifths)` | la hauteur située `count` degrés plus haut sur la portée, dans l'armure |
 | `staves(song, view)` | les portées d'une vue : nom, clé et notes |
 | `toHarpTab(song, key)` | une tablature à importer dans Harpsistant. `key` : la tonalité de l'harmonica (`'C'`, `'Bb'`…, liste dans `HARPS`), quitte à transposer ; sans elle, l'harmonica le plus confortable, dans la tonalité du morceau |
@@ -86,7 +87,7 @@ Les corrections rendent un nouveau morceau sans toucher à l'ancien : pour annul
 
 `at` et `ticks` sont la place et la durée écrites, en douzièmes de temps. Ajouter un instrument, c'est partir de `notes` et `chords`.
 
-`notes` est une mélodie un peu simplifiée : les notes douteuses n'y sont pas (`ideal.js`). Aucune note n'est inventée.
+`notes` est une mélodie à peine simplifiée : les notes les plus douteuses n'y sont pas (`ideal.js`). Aucune note n'est inventée.
 `tracks` sert à corriger : `detail`, la même mélodie avec tout ce qui a été entendu ; `low`, la voix du dessous ; `bass`, la basse, temps par temps, dont l'octave est de convention.
 Ce sont des registres et non des instruments : sans IA, un mélange déjà enregistré ne se sépare pas instrument par instrument.
 Une « voix du dessus » a existé. Elle a été retirée : sur de vraies guitares, 6 de ses notes sur 10 n'étaient jouées par personne.
@@ -112,8 +113,8 @@ Une note est juste si sa hauteur est exacte et son attaque à moins de 80 ms.
 
 | | Notes écrites qui sont justes | Vraies notes retrouvées | Accords justes |
 | --- | --- | --- | --- |
-| Saxophone, flûte, violon, clarinette ou trompette, devant une guitare | 86 % | 76 % | 65 % du temps |
-| Guitare, devant une autre guitare | 68 % | 67 % | 64 % du temps |
+| Saxophone, flûte, violon, clarinette ou trompette, devant une guitare | 84 % | 84 % | 65 % du temps |
+| Guitare, devant une autre guitare | 64 % | 74 % | 64 % du temps |
 
 La tonalité est juste 3 fois sur 4. Le tempo l'est 8 fois sur 10 sur les guitares, mais une partie des temps est mal placée plus d'une fois sur deux, souvent décalée d'un demi-temps sur les morceaux syncopés, et la mesure est fausse une fois sur deux.
 Les mélodies de saxophone, flûte, etc. sont assemblées à partir de vraies notes isolées : elles sont plus régulières qu'un vrai musicien.
@@ -124,19 +125,19 @@ Les mélodies de saxophone, flûte, etc. sont assemblées à partir de vraies no
 
 | | Notes écrites qui sont justes | Vraies notes retrouvées |
 | --- | --- | --- |
-| Chant (voix de synthèse) | 93 % | 93 % |
-| Chant, devant des cordes tenues dans le même registre | 84 % | 82 % |
-| Saxophone, sans batterie | 99 % | 95 % |
-| Saxophone, devant des cordes tenues | 93 % | 87 % |
-| Flûte | 96 % | 86 % |
-| Violon | 90 % | 82 % |
-| Piano | 60 % | 77 % |
-| Tous | 89 % | 86 % |
-| Tous, son de téléphone simulé | 90 % | 85 % |
+| Chant (voix de synthèse) | 85 % | 95 % |
+| Chant, devant des cordes tenues dans le même registre | 76 % | 86 % |
+| Saxophone, sans batterie | 98 % | 97 % |
+| Saxophone, devant des cordes tenues | 89 % | 90 % |
+| Flûte | 93 % | 87 % |
+| Violon | 88 % | 82 % |
+| Piano | 55 % | 80 % |
+| Tous | 84 % | 88 % |
+| Tous, son de téléphone simulé | 83 % | 88 % |
 
-Tempo juste partout, mesure 94 %, tonalité 97 %, accords 88 % du temps. La basse porte le bon nom de note 75 % du temps. L'analyse prend environ 2 % de la durée du morceau sur un ordinateur.
+Tempo juste partout, mesure 96 %, tonalité 97 %, accords 88 % du temps. La basse porte le bon nom de note 75 % du temps. L'analyse prend environ 2 % de la durée du morceau sur un ordinateur.
 
-**À savoir :** ces morceaux sont plus simples que de vrais disques, et les réglages ont été faits sur cinq des sept airs. Sur les deux autres, 86 % des notes écrites sont justes et 80 % des vraies notes sont retrouvées.
+**À savoir :** ces morceaux sont plus simples que de vrais disques, et les réglages ont été faits sur cinq des sept airs. Sur les deux autres, 81 % des notes écrites sont justes et 83 % des vraies notes sont retrouvées.
 Le résultat est un brouillon à corriger.
 
 Premier essai sur deux vrais disques, sans partition de référence : un thème joué par un instrument bien en avant ressort proprement, et sa reprise s'écrit presque comme la première fois.

@@ -1,5 +1,5 @@
 // Tablature d'harmonica diatonique (accordage Richter), dans la notation que Harpsistant importe.
-import { measures } from './score.js';
+import { audible, measures } from './score.js';
 import { TICKS } from './quantize.js';
 
 const BLOW = [0, 4, 7, 12, 16, 19, 24, 28, 31, 36], DRAW = [2, 7, 11, 14, 17, 21, 23, 26, 29, 33];
@@ -39,7 +39,8 @@ export function chooseHarp(midis, key = null) {
 }
 
 /** Texte à importer dans Harpsistant, quatre mesures par ligne. `key` : l'harmonica voulu, sinon le mieux adapté. */
-export function toHarpTab(song, key = null) {
+export function toHarpTab(whole, key = null) {
+  const song = audible(whole);
   if (key && !(key in KEY_MIDI)) throw new Error(`Harmonica inconnu : ${key}`);
   if (!song.notes.length) return '';
   const { bars } = measures(song), harp = chooseHarp(song.notes.map(n => n.midi), key), holes = table(harp.key);
