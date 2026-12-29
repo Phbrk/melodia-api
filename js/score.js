@@ -110,7 +110,7 @@ export function leftHand(song) {
   return out;
 }
 
-export const TRACK_NAMES = { melody: 'Mélodie', high: 'Voix du dessus', low: 'Voix du dessous', bass: 'Basse', left: 'Main gauche' };
+export const TRACK_NAMES = { melody: 'Mélodie', detail: 'Tout le détail', low: 'Voix du dessous', bass: 'Basse', left: 'Main gauche' };
 
 /**
  * Les portées d'une présentation : [{id, name, clef, notes, chords}].
@@ -123,12 +123,15 @@ export function staves(song, view = 'melody') {
   return [melody, ...more].map(s => ({ chords: false, ...s, name: s.id === 'melody' && view === 'piano' ? 'Main droite' : TRACK_NAMES[s.id] }));
 }
 
+/** Le morceau sans ses notes muettes : ce qui part dans les fichiers et la tablature. */
+export const audible = song => song.notes.some(n => n.muted) ? { ...song, box: frame(song), notes: song.notes.filter(n => !n.muted) } : song;
+
 export const meterText = ({ size, parts }) => parts === 4 ? `${size}/4` : `${size * 3}/8`;
 const line = text => String(text).replace(/\s+/g, ' ').trim();
 
 /** Partition au format texte ABC : la mélodie et le nom des accords. */
-export function toAbc(song) {
-  const { key, parts } = song, unit = parts === 4 ? 3 : 4, signed = signature(key.fifths);
+export function toAbc(whole) {
+  const song = audible(whole), { key, parts } = song, unit = parts === 4 ? 3 : 4, signed = signature(key.fifths);
   const bars = measures(song).bars.map(bar => {
     const known = {};
     let text = '', at = 0;
@@ -165,8 +168,8 @@ export function figure(ticks, parts) {
 const xml = text => line(text).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 
 /** Partition au format MusicXML, que lisent MuseScore, Finale, Sibelius… `view` : voir `staves`. */
-export function toMusicXML(song, { view = 'melody' } = {}) {
-  const { key, parts, size } = song, quarter = parts === 4 ? 12 : 8, kinds = { '': 'major', m: 'minor', 7: 'dominant' }, all = staves(song, view);
+export function toMusicXML(edited, { view = 'melody' } = {}) {
+  const song = audible(edited), { key, parts, size } = song, quarter = parts === 4 ? 12 : 8, kinds = { '': 'major', m: 'minor', 7: 'dominant' }, all = staves(song, view);
   // Les deux mains du piano sont une seule partie, à deux portées.
   const groups = view === 'piano' ? [{ name: 'Piano', staves: all }] : all.map(s => ({ name: s.name, staves: [s] }));
   const write = (bar, staff, several) => bar.map(item => {
@@ -203,8 +206,8 @@ export function toMusicXML(song, { view = 'melody' } = {}) {
 }
 
 /** Fichier MIDI (Uint8Array), une piste par portée. `view` : voir `staves` ; 'melody' y ajoute les accords. */
-export function toMidi(song, { view = 'melody' } = {}) {
-  const { key, parts, size } = song, { begin, end } = frame(song) ?? { begin: 0, end: 0 }, scale = parts === 4 ? 40 : 60;   // 480 divisions par noire
+export function toMidi(whole, { view = 'melody' } = {}) {
+  const song = audible(whole), { key, parts, size } = song, { begin, end } = frame(song) ?? { begin: 0, end: 0 }, scale = parts === 4 ? 40 : 60;   // 480 divisions par noire
   const number = (n, bytes) => Array.from({ length: bytes }, (_, i) => n >> 8 * (bytes - 1 - i) & 255);
   const delta = n => { const out = [n & 127]; while (n >>= 7) out.unshift(n & 127 | 128); return out; };
   const chunk = events => {

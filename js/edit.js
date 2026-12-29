@@ -10,7 +10,7 @@ const keep = (song, notes) => ({ ...song, box: frame(song), notes });
 /** Ce qui reste d'une note entre deux places. */
 const clip = (n, a, b) => { const at = Math.max(n.at, a), end = Math.min(n.at + n.ticks, b); return end > at ? { ...n, at, ticks: end - at } : null; };
 
-/** Remplace une mesure de la mélodie (`bar`, à partir de 0) par celle d'une autre piste ('high', 'low' ou 'bass'). */
+/** Remplace une mesure de la mélodie (`bar`, à partir de 0) par celle d'une autre piste ('detail', 'low' ou 'bass'). */
 export function replaceBar(song, bar, track) {
   const { begin, long } = frame(song), a = begin + bar * long, b = a + long, other = song.tracks.find(t => t.id === track);
   if (!other) throw new Error(`Piste inconnue : ${track}`);
@@ -29,4 +29,9 @@ export function changeNote(song, index, shift) {
 /** Supprime une note : un silence prend sa place, les autres ne bougent pas. */
 export function removeNote(song, index) {
   return keep(song, song.notes.filter((_, i) => i !== index));
+}
+
+/** Rend une note muette, ou lui rend le son. Elle reste sur la partition, mais ne se joue plus et ne s'exporte pas. */
+export function muteNote(song, index) {
+  return keep(song, song.notes.map((n, i) => i === index ? { ...n, muted: !n.muted } : n));
 }

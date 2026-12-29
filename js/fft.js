@@ -4,12 +4,13 @@
  * Prépare le calcul du spectre de trames de `size` échantillons (une puissance de 2).
  * Rend une fonction (x, start, out) qui écrit dans `out` le module du spectre de la trame
  * commençant à `start`. Hors du signal, le son vaut zéro.
+ * `span` : la part écoutée, au milieu de la trame. Plus courte, elle sépare mieux les notes rapides.
  */
-export function createSpectrum(size) {
+export function createSpectrum(size, span = size) {
   const half = size >> 1, bits = Math.log2(half);
   if (!Number.isInteger(bits)) throw new Error('size doit être une puissance de 2');
-  const window = Float32Array.from({ length: size }, (_, i) => .5 - .5 * Math.cos(2 * Math.PI * i / size));
-  const gain = 4 / size;                                     // une sinusoïde d'amplitude 1 donne 1
+  const window = Float32Array.from({ length: size }, (_, i) => { const k = i - (size - span) / 2; return k < 0 || k >= span ? 0 : .5 - .5 * Math.cos(2 * Math.PI * k / span); });
+  const gain = 4 / span;                                     // une sinusoïde d'amplitude 1 donne 1
   const swap = Uint32Array.from({ length: half }, (_, i) => { let r = 0; for (let b = 0; b < bits; b++) r |= (i >> b & 1) << (bits - 1 - b); return r; });
   const cos = Float64Array.from({ length: half }, (_, i) => Math.cos(2 * Math.PI * i / size));
   const sin = Float64Array.from({ length: half }, (_, i) => -Math.sin(2 * Math.PI * i / size));

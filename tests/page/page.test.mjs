@@ -1,0 +1,170 @@
+// La page, dans un vrai navigateur au format téléphone. `CHROMIUM` donne son chemin ; sinon, le Chrome installé.
+import assert from 'node:assert/strict';
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { createServer } from 'node:http';
+import { tmpdir } from 'node:os';
+import { extname, join, normalize } from 'node:path';
+import { after, afterEach, before, beforeEach, test } from 'node:test';
+import { chromium } from 'playwright-core';
+import { perform, toWav, TUNE } from '../son.mjs';
+
+const ROOT = join(import.meta.dirname, '../..'), TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.woff2': 'font/woff2' };
+const sound = toWav(perform(TUNE, { bass: [36, 43, 41, 36] })), file = { name: 'gamme.wav', mimeType: 'audio/wav', buffer: sound };
+const server = createServer(async (q, r) => {
+  const path = normalize(new URL(q.url, 'http://x').pathname).replace(/^\/$/, '/index.html');
+  try { const data = await readFile(join(ROOT, path)); r.writeHead(200, { 'content-type': TYPES[extname(path)] ?? 'text/plain' }).end(data); } catch { r.writeHead(404).end(); }
+});
+let browser, context, page, url, folder, trouble;
+
+before(async () => {
+  await new Promise(done => server.listen(0, '127.0.0.1', done));
+  url = `http://127.0.0.1:${server.address().port}/`;
+  folder = await mkdtemp(join(tmpdir(), 'melodia-'));
+  await writeFile(join(folder, 'micro.wav'), sound);
+  browser = await chromium.launch({
+    ...process.env.CHROMIUM ? { executablePath: process.env.CHROMIUM } : { channel: 'chrome' },
+    args: ['--autoplay-policy=no-user-gesture-required', '--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', `--use-file-for-fake-audio-capture=${join(folder, 'micro.wav')}`],
+  });
+});
+after(async () => { await browser?.close(); server.close(); await rm(folder, { recursive: true, force: true }); });
+
+beforeEach(async () => {
+  trouble = [];
+  context = await browser.newContext({ viewport: { width: 412, height: 840 }, hasTouch: true, isMobile: true, permissions: ['microphone'] });
+  page = await context.newPage();
+  page.setDefaultTimeout(10000);
+  page.on('pageerror', e => trouble.push(e.message));
+  page.on('request', r => { if (!r.url().startsWith(url) && !/^(blob|data):/.test(r.url())) trouble.push(`Requête extérieure : ${r.url()}`); });
+  await page.goto(url);
+});
+afterEach(async () => { await context.close(); assert.deepEqual(trouble, []); });
+
+const open = async () => { await page.setInputFiles('#fichier', file); await page.waitForSelector('#portee svg'); };
+const heads = () => page.locator('[data-of="melody"]').count(), tab = () => page.textContent('#tablature');
+const choose = note => page.locator(`[data-note="${note}"]`).first().tap();
+
+test('un fichier devient une partition, sans rien envoyer ailleurs', async () => {
+  await open();
+  assert.equal(await heads(), TUNE.length);
+  assert.match(await page.textContent('#infos'), /^Do majeur, mesure à 4\/4, 1(19|20|21) temps/);
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false);
+});
+
+test('le micro donne aussi une partition', async () => {
+  await page.click('#ecouter');
+  await page.waitForFunction(() => /depuis 7 s/.test(document.querySelector('#etat').textContent));
+  await page.click('#ecouter');
+  await page.waitForSelector('#portee svg');
+  assert.ok(await heads() >= 8);
+});
+
+test('un fichier illisible le dit', async () => {
+  await page.setInputFiles('#fichier', { name: 'x.wav', mimeType: 'audio/wav', buffer: Buffer.from('rien') });
+  await page.getByText("Ce fichier n'a pas pu être lu.").waitFor();
+});
+
+test('glisser une note la change, seulement si elle est choisie', async () => {
+  await open();
+  const touch = await context.newCDPSession(page), send = (type, x, y) => touch.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y }] });
+  const slide = async dy => {
+    const zone = page.locator('[data-note="4"]').first();
+    await zone.scrollIntoViewIfNeeded();
+    const r = await zone.boundingBox(), x = r.x + r.width / 2, y = r.y + r.height / 2;
+    await send('touchStart', x, y);
+    for (let i = 1; i <= 8; i++) await send('touchMove', x, y + dy * i / 8);
+    await send('touchEnd');
+    await page.waitForTimeout(150);
+  };
+  const first = await tab();
+  await slide(-28);
+  assert.equal(await tab(), first);
+  await choose(4);
+  assert.equal(await page.textContent('#note'), 'Sol');
+  await slide(-28);
+  assert.equal(await page.textContent('#note'), 'Ré');
+  assert.notEqual(await tab(), first);
+  await page.click('#annuler');
+  assert.equal(await tab(), first);
+});
+
+test('supprimer et décaler une note, puis tout annuler', async () => {
+  await open();
+  const first = await tab();
+  await choose(2);
+  await page.click('[data-shift="1"]');
+  assert.equal(await page.textContent('#note'), 'Fa');
+  await page.click('#retirer');
+  assert.equal(await heads(), TUNE.length - 1);
+  await page.click('#annuler');
+  await page.click('#annuler');
+  assert.equal(await tab(), first);
+  assert.ok(await page.isHidden('#annuler'));
+});
+
+test('une note se coupe et retrouve le son, sans quitter la partition', async () => {
+  await open();
+  const first = await tab();
+  await choose(2);
+  await page.click('#muet');
+  assert.equal(await heads(), TUNE.length);
+  assert.equal(await page.locator('.muette').count(), 1);
+  assert.equal(await page.getAttribute('#muet', 'aria-pressed'), 'true');
+  assert.notEqual(await tab(), first);
+  await page.click('#muet');
+  assert.equal(await tab(), first);
+});
+
+test('une mesure d’une autre piste remplace celle de la mélodie', async () => {
+  await open();
+  await page.click('[data-view="tracks"]');
+  const first = await tab();
+  await page.locator('[data-bar="1"][data-track="bass"]').tap();
+  assert.notEqual(await tab(), first);
+});
+
+test('la lecture suit les notes, s’arrête et reprend au même endroit', async () => {
+  await open();
+  const now = async () => +await page.locator('.jouee').first().getAttribute('data-head');
+  await page.click('#jouer');
+  await page.waitForSelector('.jouee[data-head="3"]');
+  await page.click('#jouer');
+  const stopped = await now();
+  assert.ok(stopped >= 3);
+  await page.waitForTimeout(700);
+  assert.equal(await now(), stopped);
+  await page.click('#jouer');
+  await page.waitForSelector(`.jouee[data-head="${stopped + 1}"]`);
+});
+
+test('le pas à pas avance note par note, sous la barre toujours visible', async () => {
+  await open();
+  await page.click('#pas');
+  for (const name of ['Do', 'Ré', 'Mi', 'Fa', 'Sol', 'La', 'Si', 'Do', 'Do', 'Si', 'La']) {
+    assert.equal(await page.textContent('#note'), name);
+    await page.click('[data-step="1"]');
+  }
+  await page.waitForTimeout(500);
+  const [bar, head] = await page.evaluate(() => ['.lecture', '.choisie'].map(s => document.querySelector(s).getBoundingClientRect().toJSON()));
+  assert.ok(bar.top >= 0 && head.top > bar.bottom && head.bottom < 840);
+});
+
+test('les fichiers se téléchargent, dans la vue choisie', async () => {
+  await open();
+  await page.click('[data-view="piano"]');
+  for (const [format, start] of [['musicxml', '<?xml'], ['mid', 'MThd'], ['abc', 'X:1']]) {
+    const [got] = await Promise.all([page.waitForEvent('download'), page.click(`[data-format="${format}"]`)]), text = await readFile(await got.path(), 'latin1');
+    assert.equal(got.suggestedFilename(), `gamme.${format}`);
+    assert.ok(text.startsWith(start));
+    if (format === 'musicxml') assert.match(text, /<staves>2/);
+  }
+});
+
+test('la page marche hors ligne après une première visite', async () => {
+  await page.evaluate(() => navigator.serviceWorker.ready);
+  await page.reload();
+  await open();
+  await context.setOffline(true);
+  await page.reload();
+  await open();
+  assert.equal(await heads(), TUNE.length);
+});

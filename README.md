@@ -5,7 +5,7 @@ Le résultat sort en portée, en MIDI, en MusicXML, en texte ABC ou en tablature
 Il existe aussi en version piano, à deux mains, et les autres pistes entendues restent à côté pour corriger la mélodie.
 
 Pas d'IA et pas de serveur : c'est du calcul classique, en JavaScript, qui tourne dans le navigateur du téléphone.
-L'outil entier pèse 47 ko compressé, plus 37 ko de polices, sans dépendance, et le son ne quitte pas l'appareil.
+L'outil entier pèse 49 ko compressé, plus 37 ko de polices, sans dépendance, et le son ne quitte pas l'appareil.
 
 ## Essayer
 
@@ -46,6 +46,7 @@ Le dossier `js/` peut aussi être copié dans l'appli, ce qui lui permet de marc
 | `toAbc(song)` | la mélodie et le nom des accords, en texte |
 | `replaceBar(song, bar, track)` | le morceau dont une mesure de la mélodie (à partir de 0) vient d'une autre piste |
 | `changeNote(song, index, shift)`, `removeNote(song, index)` | le morceau dont une note de la mélodie est déplacée de `shift` demi-tons, ou supprimée |
+| `muteNote(song, index)` | le morceau dont une note de la mélodie devient muette (`muted: true`), ou retrouve le son. Elle reste en gris sur la partition, mais ne se joue pas et ne part ni dans les fichiers ni dans la tablature |
 | `moveOnStaff(midi, count, fifths)` | la hauteur située `count` degrés plus haut sur la portée, dans l'armure |
 | `staves(song, view)` | les portées d'une vue : nom, clé et notes |
 | `toHarpTab(song, key)` | une tablature à importer dans Harpsistant. `key` : la tonalité de l'harmonica (`'C'`, `'Bb'`…, liste dans `HARPS`), quitte à transposer ; sans elle, l'harmonica le plus confortable, dans la tonalité du morceau |
@@ -80,48 +81,63 @@ Les corrections rendent un nouveau morceau sans toucher à l'ancien : pour annul
   beats: [0.6, 1.25, …],                      // instant de chaque temps
   notes: [{ midi: 67, start: 1.25, end: 2.5, sure: 0.98, at: 12, ticks: 24, volume: 30 }, …],
   chords: [{ root: 7, quality: '', beat: 1, beats: 6 }, …],   // quality : '', 'm' ou '7'
-  tracks: [{ id: 'high', notes: […] }, { id: 'low', notes: […] }, { id: 'bass', notes: […] }],
+  tracks: [{ id: 'detail', notes: […] }, { id: 'low', notes: […] }, { id: 'bass', notes: […] }],
 }
 ```
 
 `at` et `ticks` sont la place et la durée écrites, en douzièmes de temps. Ajouter un instrument, c'est partir de `notes` et `chords`.
 
-`tracks` contient ce qu'on entend d'autre : la voix du dessus, celle du dessous, et la basse, temps par temps, dont l'octave est de convention.
+`notes` est une mélodie à peine simplifiée : les notes les plus douteuses n'y sont pas (`ideal.js`). Aucune note n'est inventée.
+`tracks` sert à corriger : `detail`, la même mélodie avec tout ce qui a été entendu ; `low`, la voix du dessous ; `bass`, la basse, temps par temps, dont l'octave est de convention.
 Ce sont des registres et non des instruments : sans IA, un mélange déjà enregistré ne se sépare pas instrument par instrument.
-Quand un seul instrument joue la mélodie, les deux premières lui ressemblent beaucoup.
+Une « voix du dessus » a existé. Elle a été retirée : sur de vraies guitares, 6 de ses notes sur 10 n'étaient jouées par personne.
 
 ## Comment ça marche
 
 1. `sound.js` : une seule voie, 11 025 échantillons par seconde.
-2. `melody.js` : à chaque instant, les fréquences entendues votent pour les hauteurs dont elles peuvent être un harmonique. On suit ensuite le chemin le plus régulier, puis on le découpe en notes sans se laisser prendre au vibrato. Le même suivi, tiré vers l'aigu puis vers le grave, donne les autres pistes.
+2. `melody.js` : à chaque instant, les fréquences entendues votent pour les hauteurs dont elles peuvent être un harmonique. On suit ensuite le chemin le plus régulier, puis on le découpe en notes sans se laisser prendre au vibrato. Une note rejouée se reconnaît à la remontée de ses harmoniques. Le même suivi, tiré vers le grave, donne la voix du dessous.
 3. `rhythm.js` : le tempo est l'intervalle auquel les attaques reviennent, et le premier temps, l'endroit où l'harmonie change et où les notes longues commencent.
 4. `harmony.js` : accords majeurs, mineurs et de septième, temps par temps, puis tonalité.
-5. `quantize.js`, `score.js`, `staff.js`, `harp.js` : la partition. `edit.js` : les corrections.
+5. `ideal.js` : une note reste si elle est nette, dans l'harmonie, sans saut isolé, et pas trop brève.
+6. `quantize.js`, `score.js`, `staff.js`, `harp.js` : la partition. `edit.js` : les corrections.
 
 C'est une écriture originale, à partir de principes publiés. Elle ne contient pas de code de l'extension MELODIA de l'université Pompeu Fabra, un autre outil du même nom.
 
 ## Ce que ça vaut
 
-Mesuré sur 70 enregistrements fabriqués, dont la partition est connue : 7 airs, 5 instruments, avec accords, basse et le plus souvent batterie.
 Une note est juste si sa hauteur est exacte et son attaque à moins de 80 ms.
+
+### Sur de vrais instruments
+
+120 mélanges d'une mélodie et d'un accompagnement de guitare, joués par deux guitaristes gardés à part : aucun réglage n'a été fait dessus.
+
+| | Notes écrites qui sont justes | Vraies notes retrouvées | Accords justes |
+| --- | --- | --- | --- |
+| Saxophone, flûte, violon, clarinette ou trompette, devant une guitare | 84 % | 84 % | 65 % du temps |
+| Guitare, devant une autre guitare | 64 % | 74 % | 64 % du temps |
+
+La tonalité est juste 3 fois sur 4. Le tempo l'est 8 fois sur 10 sur les guitares, mais une partie des temps est mal placée plus d'une fois sur deux, souvent décalée d'un demi-temps sur les morceaux syncopés, et la mesure est fausse une fois sur deux.
+Les mélodies de saxophone, flûte, etc. sont assemblées à partir de vraies notes isolées : elles sont plus régulières qu'un vrai musicien.
+
+### Sur des morceaux fabriqués
+
+70 enregistrements : 7 airs, 5 instruments, avec accords, basse et le plus souvent batterie.
 
 | | Notes écrites qui sont justes | Vraies notes retrouvées |
 | --- | --- | --- |
-| Chant (voix de synthèse) | 86 % | 94 % |
-| Chant, devant des cordes tenues dans le même registre | 64 % | 85 % |
-| Saxophone, sans batterie | 94 % | 97 % |
-| Saxophone, devant des cordes tenues | 79 % | 87 % |
-| Flûte | 89 % | 87 % |
-| Violon | 78 % | 75 % |
-| Piano | 48 % | 60 % |
-| Tous | 78 % | 85 % |
-| Tous, son de téléphone simulé | 73 % | 87 % |
+| Chant (voix de synthèse) | 85 % | 95 % |
+| Chant, devant des cordes tenues dans le même registre | 76 % | 86 % |
+| Saxophone, sans batterie | 98 % | 97 % |
+| Saxophone, devant des cordes tenues | 89 % | 90 % |
+| Flûte | 93 % | 87 % |
+| Violon | 88 % | 82 % |
+| Piano | 55 % | 80 % |
+| Tous | 84 % | 88 % |
+| Tous, son de téléphone simulé | 83 % | 88 % |
 
-Au total, 90 % des vraies notes sont dans la mélodie ou dans l'une des deux voix voisines, donc à portée de correction. La basse porte le bon nom de note 74 % du temps.
+Tempo juste partout, mesure 96 %, tonalité 97 %, accords 88 % du temps. La basse porte le bon nom de note 75 % du temps. L'analyse prend environ 2 % de la durée du morceau sur un ordinateur.
 
-Tempo juste partout, mesure 97 %, tonalité 96 %, accords 88 % du temps. L'analyse prend environ 2 % de la durée du morceau sur un ordinateur.
-
-**À savoir :** ces morceaux sont plus simples que de vrais disques, et les réglages ont été faits sur cinq des sept airs. Sur les deux autres, les notes sont à 76 % et 82 %.
+**À savoir :** ces morceaux sont plus simples que de vrais disques, et les réglages ont été faits sur cinq des sept airs. Sur les deux autres, 81 % des notes écrites sont justes et 83 % des vraies notes sont retrouvées.
 Le résultat est un brouillon à corriger.
 
 Premier essai sur deux vrais disques, sans partition de référence : un thème joué par un instrument bien en avant ressort proprement, et sa reprise s'écrit presque comme la première fois.
@@ -131,10 +147,22 @@ Une mélodie noyée dans des instruments de même registre et de même force, co
 ## Développement
 
 ```
-npm test                                  # les calculs, sans navigateur
+npm test                                  # les calculs, sans navigateur ni installation
+npm ci && npm run test:page               # la page, dans le Chrome installé (ou celui de la variable CHROMIUM)
 python mesures/morceaux.py dossier        # fabrique les morceaux d'essai (voir l'en-tête du fichier)
+python mesures/enregistrements.py GuitarSet TinySOL dossier   # de vrais enregistrements (idem)
 npm run mesurer -- dossier                # mesure la qualité dessus
 ```
+
+Les tests se lancent à chaque pull request. Leurs sons sont fabriqués par `tests/son.mjs` : le dépôt ne contient aucun enregistrement.
+`playwright-core` ne sert qu'à tester la page, l'outil reste sans dépendance.
+
+## Enregistrements d'essai
+
+Ils servent à régler et à mesurer, et ne sont pas dans le dépôt. Les deux sont en licence [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) :
+
+- [GuitarSet](https://zenodo.org/record/3371780), Q. Xi, R. Bittner, J. Pauwels, X. Ye, J. P. Bello
+- [TinySOL](https://zenodo.org/record/3685367), C. E. Cella, D. Ghisi, V. Lostanlen, F. Lévy, J. Fineberg, Y. Maresz
 
 ## Licences tierces
 

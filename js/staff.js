@@ -122,7 +122,7 @@ export function toSvg(song, { width = 760, view = 'melody', touch = false } = {}
             for (let d = low - 2; d >= deep; d -= 2) o += `<path class="ligne" d="M${f(x - 4)} ${yOf(d)}h20"/>`;
             for (let d = low + 10; d <= high; d += 2) o += `<path class="ligne" d="M${f(x - 4)} ${yOf(d)}h20"/>`;
             const mark = s.id === 'melody' && touch;
-            o += `<g${touch ? ` data-head="${g.note}" data-of="${s.id}"` : ''}>${g.heads.map(h => glyph(g.type === 'whole' ? 'whole' : g.type === 'half' ? 'half' : 'black', x, yOf(h.degree))).join('')}</g>`;
+            o += `<g${touch ? ` data-head="${g.note}" data-of="${s.id}"` : ''}${s.notes[g.note]?.muted ? ' class="muette" opacity=".3"' : ''}>${g.heads.map(h => glyph(g.type === 'whole' ? 'whole' : g.type === 'half' ? 'half' : 'black', x, yOf(h.degree))).join('')}</g>`;
             if (mark) touchable += `<rect class="zone" x="${f(x - 6)}" y="${f(Math.min(yOf(high) - 24, top))}" width="24" height="${f(Math.max(48, base - Math.min(yOf(high) - 24, top)))}" data-note="${g.note}"/>`;
             if (g.dots) for (const h of g.heads) o += `<circle cx="${f(x + (g.type === 'whole' ? 21 : 16.5))}" cy="${yOf(h.degree) - ((h.degree - low) % 2 ? 0 : 5)}" r="1.8"/>`;
             if (g.type !== 'whole') {

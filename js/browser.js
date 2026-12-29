@@ -90,7 +90,7 @@ export function play(song, { chords = true, onEnd = () => {}, onNote = () => {},
   const show = i => { if (i !== current) { current = i; onNote(i); } };
   const place = () => context.currentTime - (context.outputLatency || 0) - start + zero;
   const follow = () => {
-    const now = place(), i = song.notes.findIndex(n => n.start <= now && now < n.end);
+    const now = place(), i = song.notes.findIndex(n => !n.muted && n.start <= now && now < n.end);
     show(i < 0 ? null : i);
     frame = requestAnimationFrame(follow);
   };

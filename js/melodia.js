@@ -1,6 +1,7 @@
 // D'un morceau quelconque à sa mélodie : notes, accords, tonalité et mesures.
 // Aucune dépendance, ni au navigateur ni à un serveur : le son ne quitte pas l'appareil.
 import { bassLine, change, chords, key, perBeat } from './harmony.js';
+import { idealize } from './ideal.js';
 import { candidates, clean, lead, toNotes, tuning } from './melody.js';
 import { beatAt, division, quantize, TICKS, timeAt } from './quantize.js';
 import { beats, cover, meter, onsets, tempo } from './rhythm.js';
@@ -8,10 +9,10 @@ import { mixDown, normalize, RATE, resample } from './sound.js';
 
 export { toHarpTab, chooseHarp, HARPS } from './harp.js';
 export { chordName, keyName, measures, meterText, moveOnStaff, noteName, toAbc, toMidi, staves, toMusicXML } from './score.js';
-export { changeNote, removeNote, replaceBar } from './edit.js';
+export { changeNote, muteNote, removeNote, replaceBar } from './edit.js';
 export { toSvg } from './staff.js';
 export { TICKS } from './quantize.js';
-export const VERSION = '0.1.0';
+export const VERSION = '0.2.0';
 
 /**
  * Analyse un enregistrement.
@@ -36,15 +37,16 @@ export function analyze(channels, rate, { title = 'Sans titre' } = {}) {
   const { size, first } = meter(grid, attack.bass, change(presence), long);
   const harmony = chords(presence, first, size), parts = division(notes, grid);
   const gaps = grid.slice(1).map((b, i) => b - grid[i]).sort((a, b) => a - b);
-  // Les autres pistes : de quoi corriger la mélodie quand elle s'est trompée d'instrument.
+  const detail = quantize(notes, grid, parts), tone = key(notes, harmony);
+  // Les autres pistes : de quoi corriger la mélodie quand elle a perdu une note ou s'est trompée d'instrument.
   const tracks = [
-    { id: 'high', notes: quantize(written(lead(heard, { high: .1 })), grid, parts) },
+    { id: 'detail', notes: detail },
     { id: 'low', notes: quantize(written(lead(heard, { high: -.06 })), grid, parts) },
     { id: 'bass', notes: bassLine(presence).map(n => ({ midi: n.midi, start: timeAt(grid, n.beat), end: timeAt(grid, n.beat + n.beats), at: n.beat * TICKS, ticks: n.beats * TICKS })) },
   ];
   return {
     title, duration, tempo: 60 / gaps[gaps.length >> 1], steady,
-    size, parts, first, key: key(notes, harmony), tuning: Math.round(shift * 100),
-    beats: grid, notes: quantize(notes, grid, parts), chords: harmony, tracks,
+    size, parts, first, key: tone, tuning: Math.round(shift * 100),
+    beats: grid, notes: idealize({ notes: detail, beats: grid, parts, chords: harmony, key: tone }), chords: harmony, tracks,
   };
 }

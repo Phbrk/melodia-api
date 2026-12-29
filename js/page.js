@@ -1,6 +1,6 @@
 // La page d'essai : écouter, voir la partition, la jouer, l'emporter.
 import { analyzeInBackground, listen, play, readFile, sound } from './browser.js';
-import { changeNote, HARPS, meterText, moveOnStaff, noteName, removeNote, replaceBar, toAbc, toHarpTab, toMidi, toMusicXML, toSvg, VERSION } from './melodia.js';
+import { changeNote, HARPS, meterText, moveOnStaff, muteNote, noteName, removeNote, replaceBar, toAbc, toHarpTab, toMidi, toMusicXML, toSvg, VERSION } from './melodia.js';
 import { playSign } from './sign.js';
 
 const $ = id => document.getElementById(id), LONGEST = 180;
@@ -114,7 +114,10 @@ function mark() {
   const top = $('portee').getBoundingClientRect().top;
   $('correction').hidden = chosen === null;
   $('pas').setAttribute('aria-pressed', chosen !== null);
-  if (chosen !== null) $('note').textContent = frenchNote(song.notes[chosen].midi);
+  if (chosen !== null) {
+    $('note').textContent = frenchNote(song.notes[chosen].midi);
+    $('muet').setAttribute('aria-pressed', !!song.notes[chosen].muted);
+  }
   scrollBy({ top: $('portee').getBoundingClientRect().top - top, behavior: 'instant' });
 }
 function edit(next, keep = null) {
@@ -163,8 +166,9 @@ $('portee').onclick = e => {
   else if (track && !['melody', 'left'].includes(track)) edit(replaceBar(song, +bar, track));
   else { chosen = null; mark(); }
 };
-for (const b of document.querySelectorAll('[data-shift]')) b.onclick = () => { edit(changeNote(song, chosen, +b.dataset.shift), chosen); sound(song.notes[chosen].midi); };
+for (const b of document.querySelectorAll('[data-shift]')) b.onclick = () => { edit(changeNote(song, chosen, +b.dataset.shift), chosen); hear(chosen); };
 for (const b of document.querySelectorAll('[data-step]')) b.onclick = () => choose(Math.max(0, Math.min(song.notes.length - 1, chosen + +b.dataset.step)));
+$('muet').onclick = () => { edit(muteNote(song, chosen), chosen); hear(chosen); };
 $('retirer').onclick = () => edit(removeNote(song, chosen));
 $('annuler').onclick = () => { silence?.(); song = { ...before.pop(), title: song.title }; chosen = null; show(); };
 
@@ -220,8 +224,10 @@ function choose(note) {
   playing('melody', null);
   mark();
   reveal(heads('melody', note)[0]);
-  sound(song.notes[note].midi);
+  hear(note);
 }
+/** Fait entendre une note de la mélodie, sauf si elle est muette. */
+function hear(note) { if (!song.notes[note].muted) sound(song.notes[note].midi); }
 $('copier').onclick = async () => {
   try { await navigator.clipboard.writeText($('tablature').textContent); $('copier').textContent = 'Copié'; } catch { $('copier').textContent = 'Copie refusée'; }
   setTimeout(() => { $('copier').textContent = 'Copier pour Harpsistant'; }, 2000);
