@@ -39,7 +39,7 @@ beforeEach(async () => {
 });
 afterEach(async () => { await context.close(); assert.deepEqual(trouble, []); });
 
-const open = async () => { await page.setInputFiles('#fichier', file); await page.waitForSelector('#portee svg'); };
+const open = async () => { await page.setInputFiles('#fichier', file); await page.waitForSelector('.m-score svg'); };
 const heads = () => page.locator('[data-of="melody"]').count(), tab = () => page.textContent('#tablature');
 const choose = note => page.locator(`[data-note="${note}"]`).first().tap();
 
@@ -67,7 +67,7 @@ test('le micro donne aussi une partition', async () => {
   await page.click('#ecouter');
   await page.waitForFunction(() => /depuis 7 s/.test(document.querySelector('#etat').textContent));
   await page.click('#ecouter');
-  await page.waitForSelector('#portee svg');
+  await page.waitForSelector('.m-score svg');
   assert.ok(await heads() >= 8);
 });
 
@@ -92,11 +92,11 @@ test('glisser une note la change, seulement si elle est choisie', async () => {
   await slide(-28);
   assert.equal(await tab(), first);
   await choose(4);
-  assert.equal(await page.textContent('#note'), 'Sol');
+  assert.equal(await page.textContent('.m-note'), 'Sol');
   await slide(-28);
-  assert.equal(await page.textContent('#note'), 'Ré');
+  assert.equal(await page.textContent('.m-note'), 'Ré');
   assert.notEqual(await tab(), first);
-  await page.click('#annuler');
+  await page.click('.m-undo');
   assert.equal(await tab(), first);
 });
 
@@ -105,25 +105,25 @@ test('supprimer et décaler une note, puis tout annuler', async () => {
   const first = await tab();
   await choose(2);
   await page.click('[data-shift="1"]');
-  assert.equal(await page.textContent('#note'), 'Fa');
-  await page.click('#retirer');
+  assert.equal(await page.textContent('.m-note'), 'Fa');
+  await page.click('.m-remove');
   assert.equal(await heads(), TUNE.length - 1);
-  await page.click('#annuler');
-  await page.click('#annuler');
+  await page.click('.m-undo');
+  await page.click('.m-undo');
   assert.equal(await tab(), first);
-  assert.ok(await page.isHidden('#annuler'));
+  assert.ok(await page.isHidden('.m-undo'));
 });
 
 test('une note se coupe et retrouve le son, sans quitter la partition', async () => {
   await open();
   const first = await tab();
   await choose(2);
-  await page.click('#muet');
+  await page.click('.m-mute');
   assert.equal(await heads(), TUNE.length);
   assert.equal(await page.locator('.muette').count(), 1);
-  assert.equal(await page.getAttribute('#muet', 'aria-pressed'), 'true');
+  assert.equal(await page.getAttribute('.m-mute', 'aria-pressed'), 'true');
   assert.notEqual(await tab(), first);
-  await page.click('#muet');
+  await page.click('.m-mute');
   assert.equal(await tab(), first);
 });
 
@@ -137,27 +137,27 @@ test('une mesure d’une autre piste remplace celle de la mélodie', async () =>
 
 test('la lecture suit les notes, s’arrête et reprend au même endroit', async () => {
   await open();
-  const now = async () => +await page.locator('.jouee').first().getAttribute('data-head');
-  await page.click('#jouer');
-  await page.waitForSelector('.jouee[data-head="3"]');
-  await page.click('#jouer');
+  const now = async () => +await page.locator('.m-played').first().getAttribute('data-head');
+  await page.click('.m-play');
+  await page.waitForSelector('.m-played[data-head="3"]');
+  await page.click('.m-play');
   const stopped = await now();
   assert.ok(stopped >= 3);
   await page.waitForTimeout(700);
   assert.equal(await now(), stopped);
-  await page.click('#jouer');
-  await page.waitForSelector(`.jouee[data-head="${stopped + 1}"]`);
+  await page.click('.m-play');
+  await page.waitForSelector(`.m-played[data-head="${stopped + 1}"]`);
 });
 
 test('le pas à pas avance note par note, sous la barre toujours visible', async () => {
   await open();
-  await page.click('#pas');
+  await page.click('.m-step');
   for (const name of ['Do', 'Ré', 'Mi', 'Fa', 'Sol', 'La', 'Si', 'Do', 'Do', 'Si', 'La']) {
-    assert.equal(await page.textContent('#note'), name);
+    assert.equal(await page.textContent('.m-note'), name);
     await page.click('[data-step="1"]');
   }
   await page.waitForTimeout(500);
-  const [bar, head] = await page.evaluate(() => ['.lecture', '.choisie'].map(s => document.querySelector(s).getBoundingClientRect().toJSON()));
+  const [bar, head] = await page.evaluate(() => ['.m-bar', '.m-chosen'].map(s => document.querySelector(s).getBoundingClientRect().toJSON()));
   assert.ok(bar.top >= 0 && head.top > bar.bottom && head.bottom < 840);
 });
 
@@ -180,4 +180,25 @@ test('la page marche hors ligne après une première visite', async () => {
   await page.reload();
   await open();
   assert.equal(await heads(), TUNE.length);
+});
+
+test('l’éditeur se pose dans une autre page, en anglais, et se retire', async () => {
+  await page.route('**/ailleurs', r => r.fulfill({ contentType: 'text/html', body: '<meta name="viewport" content="width=device-width"><div id="ici"></div>' }));
+  await page.goto(`${url}ailleurs`);
+  await page.evaluate(async data => {
+    const { analyzeInBackground, readFile } = await import('/js/browser.js'), { createEditor } = await import('/js/editor.js');
+    const { channels, rate } = await readFile(new Blob([Uint8Array.from(data)]));
+    window.seen = [];
+    window.editor = createEditor(document.querySelector('#ici'), { lang: 'en', views: ['melody', 'tracks'], onChange: s => window.seen.push(s.notes.length) });
+    window.editor.open(await analyzeInBackground(channels, rate));
+  }, [...sound]);
+  assert.deepEqual(await page.locator('[data-view]').allTextContents(), ['Melody', 'All tracks']);
+  await choose(4);
+  assert.equal(await page.textContent('.m-note'), 'G');
+  await page.getByRole('button', { name: 'Delete' }).click();
+  assert.deepEqual(await page.evaluate(() => window.seen), [TUNE.length, TUNE.length - 1]);
+  await page.click('[data-view="tracks"]');
+  assert.deepEqual((await page.locator('.piste').allTextContents()).filter(Boolean), ['Melody', 'Full detail', 'Lower voice', 'Bass']);
+  await page.evaluate(() => window.editor.close());
+  assert.equal(await page.locator('#ici').innerHTML(), '');
 });

@@ -46,8 +46,9 @@ function columns(rows) {
  * `view` : voir `staves`. `width` : largeur en unités ; l'image s'adapte à la place disponible.
  * `touch` : ajoute des zones à toucher, avec `data-bar` et `data-track`, ou `data-note` sur les notes de la mélodie.
  *         Les têtes de note portent leur rang (`data-head`) et leur piste (`data-of`), pour les mettre en avant.
+ * `names` : d'autres noms de portées, par piste, par exemple dans une autre langue.
  */
-export function toSvg(song, { width = 760, view = 'melody', touch = false } = {}) {
+export function toSvg(song, { width = 760, view = 'melody', touch = false, names = {} } = {}) {
   const { key, parts, size } = song, signed = signature(key.fifths), all = staves(song, view);
   const read_ = all.map(s => measures(song, s.notes, { chords: s.chords }).bars.map(bar => read(bar, song, signed)));
   const count = read_[0].length, many = all.length > 1;
@@ -88,7 +89,7 @@ export function toSvg(song, { width = 760, view = 'melody', touch = false } = {}
       for (let i = 0; i < 5; i++) o += `<path class="ligne" d="M0 ${top + i * 10}H${f(right)}"/>`;
       o += s.clef === 'fa' ? glyph('clefFa', 4, top + 10) : glyph('clef', 4, base - 10);
       for (let i = 0; i < Math.abs(key.fifths); i++) o += glyph(key.fifths > 0 ? 'sharp' : 'flat', 32 + i * 10, yOf((key.fifths > 0 ? SHARPS : FLATS)[i] + move));
-      if (many) o += `<text class="piste" x="0" y="${top - (s.chords ? 30 : 12)}">${n ? '' : s.name}</text>`;
+      if (many) o += `<text class="piste" x="0" y="${top - (s.chords ? 30 : 12)}">${n ? '' : names[s.id] ?? s.name}</text>`;
       if (!n) {
         const [a, b] = parts === 4 ? [size, 4] : [size * 3, 8];
         for (const [value, line] of [[a, top + 10], [b, top + 30]]) [...String(value)].forEach((d, i, digits) => { o += glyph(`n${d}`, head + 2 + (i - (digits.length - 1) / 2) * 16 + (digits.length > 1 ? 5 : 0), line); });
