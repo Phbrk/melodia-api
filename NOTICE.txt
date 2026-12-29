@@ -1,0 +1,17 @@
+Melodia, https://melodia.phbrk.fr
+Copyright 2026 Phbrk (https://phbrk.fr)
+
+Le code est sous licence MIT : voir LICENSE.
+
+Ce que la licence ne couvre pas
+-------------------------------
+Tous droits réservés sur les noms Melodia, Harpsistant et Phbrk (aussi écrit PhBrk ou Ph4br!k), leurs logos, leurs icônes et leurs animations.
+Dans ce dépôt, cela concerne : img/icone*, img/melodia.svg, js/sign.js, et les logos dessinés dans index.html et animés dans css/page.css.
+Si tu publies ta propre version, enlève ces éléments et choisis un autre nom.
+La bibliothèque (js/melodia.js, js/browser.js et ce qu'ils importent) n'en contient aucun.
+
+Ce qui vient d'ailleurs
+-----------------------
+Sous licence SIL Open Font License 1.1 :
+- les signes de musique de js/glyphs.js, tirés de la police Bravura, © Steinberg : fonts/LICENSE-bravura.txt ;
+- les polices Orbitron et Rajdhani : fonts/LICENSE-orbitron.txt et fonts/LICENSE-rajdhani.txt.
