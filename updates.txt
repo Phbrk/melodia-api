@@ -1,0 +1,5 @@
+# Journal des nouveautés, affiché tout seul sur la page de l'appli sur phbrk.fr.
+# Une ligne par nouveauté majeure : la date, un espace, une phrase courte. La plus récente en haut.
+# Les lignes qui commencent par # ne sont pas affichées.
+
+29/12/2026 Première version : fais écouter un morceau, sa mélodie s'écrit en partition, et tu peux la corriger et la jouer.
