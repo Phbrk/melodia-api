@@ -48,11 +48,22 @@ function columns(rows) {
  *         Les têtes de note portent leur rang (`data-head`) et leur piste (`data-of`), pour les mettre en avant.
  * `names` : d'autres noms de portées, par piste, par exemple dans une autre langue.
  */
-export function toSvg(song, { width = 760, view = 'melody', touch = false, names = {} } = {}) {
+export function toSvg(song, { width = 760, ...options } = {}) {
+  const rows = systems(song, { width, ...options });
+  if (!rows.length) return '';
+  const { y, height } = rows.at(-1);
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="-2 0 ${width + 4} ${f(y + height)}" role="img" fill="currentColor">`
+    + '<style>.ligne{stroke:currentColor;stroke-width:.9;fill:none}.hampe{stroke:currentColor;stroke-width:1.3}.barre{stroke:currentColor;stroke-width:5}'
+    + '.fin{stroke:currentColor;stroke-width:4}.liaison{stroke:currentColor;stroke-width:1.5;fill:none}text{font:600 14px system-ui,sans-serif}.piste{font-weight:400;font-size:12px;opacity:.7}.zone{fill:transparent}</style>'
+    + `${rows.map(r => r.svg).join('')}</svg>`;
+}
+
+/** Les lignes de la partition, l'une sous l'autre : [{svg, y, height}]. Mêmes options que `toSvg`. */
+export function systems(song, { width = 760, view = 'melody', touch = false, names = {} } = {}) {
   const { key, parts, size } = song, signed = signature(key.fifths), all = staves(song, view);
   const read_ = all.map(s => measures(song, s.notes, { chords: s.chords }).bars.map(bar => read(bar, song, signed)));
   const count = read_[0].length, many = all.length > 1;
-  if (!count) return '';
+  if (!count) return [];
   const head = 34 + 10 * Math.abs(key.fifths), first = head + 26;
 
   // Mesures réparties en lignes.
@@ -65,8 +76,10 @@ export function toSvg(song, { width = 760, view = 'melody', touch = false, names
     row.width += bar.width;
   }
 
-  let out = '', y = 0;
-  rows.forEach((r, n) => {
+  let y = 0;
+  return rows.map((r, n) => {
+    const above = y;
+    let out = '';
     const from = n ? head : first, room = width - 2 - from, stretch = n === rows.length - 1 && r.width < room * .7 ? 1 : room / r.width, right = from + r.width * stretch;
     let up = null, down = 0;
     all.forEach((s, k) => {
@@ -82,6 +95,7 @@ export function toSvg(song, { width = 760, view = 'melody', touch = false, names
     if (many) out += `<path class="ligne" d="M0 ${up}V${down}"/>`;
     for (const b of r.bars) { left += b.width * stretch; out += `<path class="ligne" d="M${f(left)} ${up}V${down}"/>`; }
     if (n === rows.length - 1) out += `<path class="fin" d="M${f(right - 2)} ${up}V${down}"/>`;
+    return { svg: out, y: above, height: y - above };
 
     function drawStaff({ s, k, bars, top, base, low, middle, from, right, stretch, n }) {
       const yOf = degree => base - (degree - low) * 5, move = low - LOWEST.sol;
@@ -152,8 +166,4 @@ export function toSvg(song, { width = 760, view = 'melody', touch = false, names
       return `<g data-staff="${s.id}">${o}</g>${touchable}`;
     }
   });
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="-2 0 ${width + 4} ${f(y)}" role="img" fill="currentColor">`
-    + '<style>.ligne{stroke:currentColor;stroke-width:.9;fill:none}.hampe{stroke:currentColor;stroke-width:1.3}.barre{stroke:currentColor;stroke-width:5}'
-    + '.fin{stroke:currentColor;stroke-width:4}.liaison{stroke:currentColor;stroke-width:1.5;fill:none}text{font:600 14px system-ui,sans-serif}.piste{font-weight:400;font-size:12px;opacity:.7}.zone{fill:transparent}</style>'
-    + `${out}</svg>`;
 }

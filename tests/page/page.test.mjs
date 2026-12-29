@@ -199,7 +199,7 @@ test('le pas à pas avance note par note, sous la barre toujours visible', async
 test('les fichiers se téléchargent, dans la vue choisie', async () => {
   await open();
   await page.click('[data-view="piano"]');
-  for (const [format, start] of [['musicxml', '<?xml'], ['mid', 'MThd'], ['abc', 'X:1']]) {
+  for (const [format, start] of [['pdf', '%PDF-'], ['musicxml', '<?xml'], ['mid', 'MThd'], ['abc', 'X:1']]) {
     const [got] = await Promise.all([page.waitForEvent('download'), page.click(`[data-format="${format}"]`)]), text = await readFile(await got.path(), 'latin1');
     assert.equal(got.suggestedFilename(), `gamme.${format}`);
     assert.ok(text.startsWith(start));

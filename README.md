@@ -1,7 +1,7 @@
 # Melodia
 
 Fais écouter un morceau, Melodia en écrit la mélodie : les notes, les accords, la tonalité, les mesures et le tempo.
-Le résultat sort en portée, en MIDI, en MusicXML, en texte ABC ou en tablature d'harmonica pour Harpsistant.
+Le résultat sort en portée, en PDF à imprimer, en MIDI, en MusicXML, en texte ABC ou en tablature d'harmonica pour Harpsistant.
 Il existe aussi en version piano, à deux mains, et les autres pistes entendues restent à côté pour corriger la mélodie.
 
 Pas d'IA et pas de serveur : c'est du calcul classique, en JavaScript, qui tourne dans le navigateur du téléphone.
@@ -41,6 +41,7 @@ Le dossier `js/` peut aussi être copié dans l'appli, ce qui lui permet de marc
 | --- | --- |
 | `analyze(channels, rate, { title })` | un morceau (voir plus bas), ou `null` si le son est silencieux ou dure moins de deux secondes. `channels` : une `Float32Array`, ou un tableau d'une par voie |
 | `toSvg(song, { width, view, touch, names })` | la partition, en texte SVG, de la couleur du texte autour. `names` change le nom des portées (`{ bass: 'Bass' }`). `touch: true` ajoute des zones à toucher : `data-note` (rang de la note de la mélodie), `data-bar` et `data-track` (mesure et piste). Les têtes de note portent `data-head` et `data-of` (rang et piste) |
+| `toPdf(song, { view, names })` | la partition sur des pages A4, avec le titre et le tempo (`Uint8Array`). Un titre dans un autre alphabet que le latin y perd ses lettres |
 | `toMusicXML(song, { view })` | la partition, pour MuseScore et les autres éditeurs |
 | `toMidi(song, { view })` | un fichier MIDI (`Uint8Array`), une piste par portée. En vue `'melody'`, les accords y sont aussi |
 | `toAbc(song)` | la mélodie et le nom des accords, en texte |
@@ -151,7 +152,7 @@ Une « voix du dessus » a existé. Elle a été retirée : sur de vraies guitar
 3. `rhythm.js` : le tempo est l'intervalle auquel les attaques reviennent, et le premier temps, l'endroit où l'harmonie change et où les notes longues commencent.
 4. `harmony.js` : accords majeurs, mineurs et de septième, temps par temps, puis tonalité.
 5. `ideal.js` : une note reste si elle est nette, dans l'harmonie, sans saut isolé, et pas trop brève.
-6. `quantize.js`, `score.js`, `staff.js`, `harp.js` : la partition. `edit.js` : les corrections.
+6. `quantize.js`, `score.js`, `staff.js`, `print.js`, `harp.js` : la partition. `edit.js` : les corrections.
 7. `figures.js`, `sheet.js` : la partition avec un élément sous chaque note. `omr.js` : la lecture d'une photo (portées, têtes de notes, crochets, silences).
 
 C'est une écriture originale, à partir de principes publiés. Elle ne contient pas de code de l'extension MELODIA de l'université Pompeu Fabra, un autre outil du même nom.

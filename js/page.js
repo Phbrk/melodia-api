@@ -1,7 +1,7 @@
 // La page d'essai : écouter, voir la partition, la jouer, l'emporter.
 import { analyzeInBackground, listen, readFile } from './browser.js';
 import { createEditor, spokenNote } from './editor.js';
-import { HARPS, meterText, toAbc, toHarpTab, toMidi, toMusicXML, VERSION } from './melodia.js';
+import { HARPS, meterText, toAbc, toHarpTab, toMidi, toMusicXML, toPdf, VERSION } from './melodia.js';
 import { playSign } from './sign.js';
 
 const $ = id => document.getElementById(id), LONGEST = 180;
@@ -78,7 +78,7 @@ $('copier').onclick = async () => {
   try { await navigator.clipboard.writeText($('tablature').textContent); $('copier').textContent = 'Copié'; } catch { $('copier').textContent = 'Copie refusée'; }
   setTimeout(() => { $('copier').textContent = 'Copier pour Harpsistant'; }, 2000);
 };
-const FORMATS = { musicxml: [toMusicXML, 'application/vnd.recordare.musicxml+xml'], mid: [toMidi, 'audio/midi'], abc: [toAbc, 'text/vnd.abc'] };
+const FORMATS = { pdf: [toPdf, 'application/pdf'], musicxml: [toMusicXML, 'application/vnd.recordare.musicxml+xml'], mid: [toMidi, 'audio/midi'], abc: [toAbc, 'text/vnd.abc'] };
 for (const button of document.querySelectorAll('[data-format]')) button.onclick = () => {
   const [make, type] = FORMATS[button.dataset.format], a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob([make(editor.song, { view: editor.view })], { type }));

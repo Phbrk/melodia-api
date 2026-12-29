@@ -2,7 +2,7 @@ import { idealize } from '../js/ideal.js';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createSpectrum, peaks } from '../js/fft.js';
-import { analyze, chooseHarp, HARPS, measures, meterText, changeNote, muteNote, removeNote, replaceBar, staves, toAbc, toHarpTab, toMidi, toMusicXML, toSvg } from '../js/melodia.js';
+import { analyze, chooseHarp, HARPS, measures, meterText, changeNote, muteNote, removeNote, replaceBar, staves, toAbc, toHarpTab, toMidi, toMusicXML, toPdf, toSvg } from '../js/melodia.js';
 import { moveOnStaff, spell } from '../js/score.js';
 import { beatAt, timeAt } from '../js/quantize.js';
 import { resample } from '../js/sound.js';
@@ -101,6 +101,20 @@ test('le fichier MIDI a trois pistes et une fin pour chaque note', () => {
   assert.equal(text.split('MTrk').length - 1, 3);
   assert.equal([...m].filter(b => b === 0x90).length, 6);
   assert.equal([...m].filter(b => b === 0x80).length, 6);
+});
+
+test('le PDF a une table juste, et assez de pages pour toutes les mesures', () => {
+  const notes = Array.from({ length: 400 }, (_, i) => ({ midi: 55 + i * 7 % 30, at: i * 6, ticks: 6 })), count = view => {
+    const text = String.fromCharCode(...toPdf({ ...tracked({ notes }), title: 'L’été (cœur) \\' }, { view })), [, table] = /startxref\n(\d+)/.exec(text);
+    assert.ok(text.startsWith('%PDF-') && text.startsWith('xref', +table));
+    [...text.slice(+table).matchAll(/^(\d{10}) 00000 n/gm)].forEach(([, at], i) => assert.ok(text.startsWith(`${i + 1} 0 obj`, +at)));
+    for (const [, length, body] of text.matchAll(/\/Length (\d+)>>\nstream\n(.*?)\nendstream/gs)) assert.equal(body.length, +length);
+    assert.ok(text.includes('(L\\222\\351t\\351 \\050c\\234ur\\051 \\134)'));
+    assert.doesNotMatch(text, /undefined|NaN/);
+    return text.match(/\/Type\/Page\//g).length;
+  };
+  const [melody, piano] = ['melody', 'piano'].map(count);
+  assert.ok(melody > 1 && piano > melody, `${melody}, ${piano}`);
 });
 
 test('la tablature garde la tonalité, ou transpose si l’harmonica est imposé', () => {
@@ -238,7 +252,7 @@ test('la mélodie proposée écarte les notes douteuses et ne touche pas aux aut
 test('une note muette reste sur la partition, mais ne s’exporte pas', () => {
   const s = tracked(), quiet = muteNote(s, 1), gone = removeNote(s, 1);
   assert.equal(quiet.notes.length, 6);
-  for (const make of [toAbc, toMusicXML, toMidi, toHarpTab]) assert.deepEqual(make(quiet), make(gone));
+  for (const make of [toAbc, toMusicXML, toMidi, toPdf, toHarpTab]) assert.deepEqual(make(quiet), make(gone));
   assert.match(toSvg(quiet, { touch: true }), /data-head="1" data-of="melody" class="muette"/);
   assert.doesNotMatch(toSvg(s, { touch: true }), /muette/);
   assert.equal(changeNote(quiet, 1, 1).notes[1].muted, true);
