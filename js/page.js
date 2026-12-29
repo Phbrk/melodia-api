@@ -4,7 +4,7 @@ import { createEditor, spokenNote } from './editor.js';
 import { HARPS, meterText, toAbc, toHarpTab, toMidi, toMusicXML, toPdf, VERSION } from './melodia.js';
 import { playSign } from './sign.js';
 
-const $ = id => document.getElementById(id), LONGEST = 180;
+const $ = id => document.getElementById(id), LONGEST = 600;                  // en secondes
 let mic = null, clock = null;
 const tab = () => { $('tablature').textContent = toHarpTab(editor.song, $('harmonica').value || null); }, editor = createEditor($('partition'), { onChange: tab });
 
@@ -27,7 +27,7 @@ $('ecouter').onclick = async () => {
   $('libelle').textContent = 'Écrire';
   const tick = () => {
     const s = Math.round((Date.now() - start) / 1000);
-    say(`J'écoute depuis ${s} s. Appuie quand tu en as assez.`);
+    say(`J'écoute depuis ${s < 60 ? `${s} s` : `${Math.floor(s / 60)} min ${String(s % 60).padStart(2, '0')}`}. Appuie quand tu en as assez.`);
     if (s >= LONGEST) finish();
   };
   tick();

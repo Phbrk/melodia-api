@@ -5,9 +5,19 @@ import { createSpectrum, peaks } from '../js/fft.js';
 import { analyze, chooseHarp, HARPS, measures, meterText, changeNote, muteNote, removeNote, replaceBar, staves, toAbc, toHarpTab, toMidi, toMusicXML, toPdf, toSvg } from '../js/melodia.js';
 import { moveOnStaff, spell } from '../js/score.js';
 import { beatAt, timeAt } from '../js/quantize.js';
-import { resample } from '../js/sound.js';
+import { createResampler, resample } from '../js/sound.js';
 import { readWav } from '../mesures/lire-wav.mjs';
 import { perform, RATE, toWav, TUNE } from './son.mjs';
+
+test('le son réduit au fil de l’écoute est le même que réduit d’un coup', () => {
+  for (const rate of [44100, 48000, 16000, 11025]) for (const seconds of [0, .01, 1, 3.7]) {
+    const x = Float32Array.from({ length: Math.round(seconds * rate) }, (_, i) => Math.sin(i * i / 9e4) * .5), live = createResampler(rate);
+    for (let i = 0; i < x.length; i += 128) live.push(x.subarray(i, i + 128));
+    const whole = resample(x, rate), got = live.end();
+    assert.equal(got.length, whole.length, `${rate} Hz, ${seconds} s`);
+    assert.ok(got.every((v, i) => Math.abs(v - whole[i]) < 1e-3), `${rate} Hz, ${seconds} s`);
+  }
+});
 
 test('le spectre d’une sinusoïde a un seul sommet, à la bonne place', () => {
   const x = Float32Array.from({ length: 2048 }, (_, i) => .5 * Math.sin(2 * Math.PI * 100.3 * i / 2048)), found = peaks(createSpectrum(2048)(x, 0, new Float32Array(1025)), 1, 1024, .1);

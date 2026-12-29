@@ -27,6 +27,38 @@ export function resample(x, from, to = RATE) {
   return out;
 }
 
+/**
+ * Comme `resample`, au fil de l'écoute : seul le son réduit est gardé, quatre fois plus léger. Rend {push, end}.
+ * `push(x)` ajoute un morceau de son, `end()` rend le tout.
+ */
+export function createResampler(from, to = RATE) {
+  // On avance d'un nombre entier d'échantillons des deux côtés, avec une marge que le filtre voit sans l'écrire.
+  const gcd = (a, b) => b ? gcd(b, a % b) : a, unit = from / gcd(from, to), pad = unit * Math.ceil(1000 / unit), block = unit * Math.ceil(from / unit);
+  const done = [], room = new Float32Array(2 * pad + block);
+  let size = 0, before = 0;                                  // `before` : la marge déjà écrite, au début de `room`
+  const write = until => done.push(resample(room.subarray(0, size), from, to).slice(before * to / from, until));
+  const join = parts => {
+    const all = new Float32Array(parts.reduce((n, p) => n + p.length, 0));
+    let at = 0;
+    for (const p of parts) { all.set(p, at); at += p.length; }
+    return all;
+  };
+  return {
+    push(x) {
+      for (let i = 0; i < x.length;) {
+        const n = Math.min(x.length - i, room.length - size);
+        room.set(x.subarray(i, i + n), size);
+        size += n; i += n;
+        if (size < room.length) continue;
+        write((size - pad) * to / from);
+        room.copyWithin(0, size - 2 * pad);
+        size = 2 * pad; before = pad;
+      }
+    },
+    end() { write(); return join(done); },
+  };
+}
+
 /** Porte le plus fort du son à 0,9. Rend null s'il est silencieux. */
 export function normalize(x) {
   let top = 0;

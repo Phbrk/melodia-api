@@ -73,6 +73,26 @@ test('le micro donne aussi une partition', async () => {
   assert.ok(await heads() >= (safari ? 1 : 8));            // le micro simulé de WebKit ne joue que quelques bips
 });
 
+test('l’écoute dure jusqu’à dix minutes, écran allumé, puis s’écrit toute seule', async () => {
+  await page.evaluate(() => {
+    window.lock = 'aucun';
+    Object.defineProperty(navigator, 'wakeLock', { value: { request: async () => { window.lock = 'tenu'; return { release: async () => { window.lock = 'rendu'; } }; } }, configurable: true });
+    const now = Date.now;
+    window.later = 0;
+    Date.now = () => now() + window.later;
+  });
+  const said = text => page.waitForFunction(t => document.querySelector('#etat').textContent.includes(t), text);
+  await page.click('#ecouter');
+  await said('depuis 4 s');
+  assert.equal(await page.evaluate(() => window.lock), 'tenu');
+  await page.evaluate(() => { window.later = 585000; });
+  await said('depuis 9 min 5');
+  await page.evaluate(() => { window.later = 600000; });
+  await page.waitForFunction(() => document.querySelector('#libelle').textContent === 'Écouter');
+  assert.equal(await page.evaluate(() => window.lock), 'rendu');
+  await page.waitForFunction(() => !document.querySelector('#ecouter').disabled);
+});
+
 test('sur iPhone, le mode silencieux ne coupe pas la lecture, et le micro s’ouvre encore après', async () => {
   // Le réglage du son d'un iPhone, que les navigateurs d'ordinateur n'ont pas. Il refuse le micro à une page qui ne fait que jouer.
   await page.evaluate(() => {

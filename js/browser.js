@@ -1,4 +1,5 @@
 // Ce qui dépend du navigateur : le micro, les fichiers, et l'analyse en arrière-plan.
+import { createResampler, RATE } from './sound.js';
 import { createVoice, schedule } from './voice.js';
 let worker = null, count = 0;
 const waiting = new Map();
@@ -41,7 +42,7 @@ const RECORDER = `registerProcessor('melodia', class extends AudioWorkletProcess
 });`;
 
 /**
- * Écoute le micro. Rend {stop} : `stop()` coupe le micro et rend {channels, rate}.
+ * Écoute le micro, écran allumé. Rend {stop} : `stop()` coupe le micro et rend {channels, rate}.
  * `onLevel` reçoit le volume, de 0 à 1, plusieurs fois par seconde. À appeler depuis un geste (un clic).
  */
 export async function listen({ onLevel = () => {} } = {}) {
@@ -61,12 +62,14 @@ export async function listen({ onLevel = () => {} } = {}) {
     session('auto');
     throw e;
   }
-  const parts = [], source = context.createMediaStreamSource(stream), node = new AudioWorkletNode(context, 'melodia', { numberOfOutputs: 0 });
-  let top = 0;
+  const kept = createResampler(context.sampleRate), source = context.createMediaStreamSource(stream), node = new AudioWorkletNode(context, 'melodia', { numberOfOutputs: 0 });
+  let top = 0, count = 0, open = true, lock = null;
+  // Un téléphone qui éteint son écran coupe le micro.
+  navigator.wakeLock?.request('screen').then(l => { if (open) lock = l; else l.release(); }).catch(() => {});
   node.port.onmessage = ({ data }) => {
-    parts.push(data);
+    kept.push(data);
     for (const v of data) top = Math.max(top, Math.abs(v));
-    if (parts.length % 12 === 0) { onLevel(top); top = 0; }
+    if (++count % 12 === 0) { onLevel(top); top = 0; }
   };
   source.connect(node);
   return {
@@ -74,12 +77,11 @@ export async function listen({ onLevel = () => {} } = {}) {
       node.port.onmessage = null;
       source.disconnect();
       stream.getTracks().forEach(t => t.stop());
-      const rate = context.sampleRate, x = new Float32Array(parts.reduce((n, p) => n + p.length, 0));
-      let at = 0;
-      for (const p of parts) { x.set(p, at); at += p.length; }
+      open = false;
+      lock?.release();
       context.close();
       session('auto');
-      return { channels: [x], rate };
+      return { channels: [kept.end()], rate: RATE };
     },
   };
 }
