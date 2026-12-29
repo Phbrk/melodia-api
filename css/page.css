@@ -16,15 +16,15 @@ body { margin: 0; overflow-anchor: none; min-height: 100vh; color: var(--encre);
   background: radial-gradient(ellipse at 100% 30%, #ff2a6d14, #0000 55%), radial-gradient(ellipse at 0 80%, #00f0ff10, #0000 55%) var(--fond); }
 main { max-width: 56rem; margin: 0 auto; padding: 1.25rem 1rem 3rem; }
 header { --ville: calc(max(0px, 50vw - 28rem) + 180px); height: 64px; border-bottom: 2px solid #a89d4c; background: linear-gradient(90deg, #1c1229 var(--ville), #0000 calc(var(--ville) + 60px)), url(../img/ville.svg) var(--ville) 100% no-repeat, linear-gradient(#10111c, #2a1238); }
-header h1 { max-width: 56rem; margin: 0 auto; padding: 0 1rem; display: flex; align-items: center; gap: .6rem; line-height: 62px; }
-h1, h2 { font-family: var(--titre); font-weight: 900; text-transform: uppercase; }
-h1 { font-size: 1.45rem; color: var(--neon); text-shadow: 2px 0 var(--rose), -2px 0 var(--bleu), 0 0 14px #fcee0a59; animation: decalage 7s steps(1) infinite; }
-@keyframes decalage {
-  0%, 93%, 100% { transform: none; text-shadow: 2px 0 var(--rose), -2px 0 var(--bleu), 0 0 14px #fcee0a59; }
-  94% { transform: translateX(-3px); text-shadow: 6px 0 var(--rose), -5px 0 var(--bleu); }
-  96% { transform: translate(3px, 1px) skewX(-6deg); }
-  98% { transform: translateX(-1px); text-shadow: -5px 0 var(--rose), 5px 0 var(--bleu); }
-}
+header h1 { max-width: 56rem; margin: 0 auto; padding: 0 1rem; display: flex; align-items: center; gap: .6rem; height: 62px; }
+/* Le nom, comme dans Harpsistant : un premier glitch après 2 s, puis un toutes les 30 secondes, change le e et le i en 3 et ! un instant. */
+.logo { display: block; flex: none; }
+.logo .c { fill: #00e5f2; } .logo .m { fill: #ff2e88; } .logo .on { fill: #f9f002; } .logo .mix { fill: #fff; }
+.logo-plain { animation: logo-plain 30s -25.6s steps(1) infinite; }
+.logo-glitch { opacity: 0; animation: logo-glitch 30s -25.6s steps(1) infinite; }
+@keyframes logo-plain { 0%, 100% { opacity: 1; transform: none } 92% { opacity: 0; transform: translateX(-26px) skewX(8deg) } 92.3% { opacity: 1; transform: translateX(18px) skewX(-6deg) } 92.7% { opacity: 0; transform: translateX(14px) skewX(-5deg) } 92.9% { opacity: 1; transform: translateX(-20px) skewX(6deg) } 93.2% { opacity: 0; transform: translateX(-10px) skewX(3deg) } 93.5% { opacity: 0; transform: none } 96.8% { opacity: 1; transform: translateX(22px) skewX(-8deg) } 97.1% { opacity: 0; transform: translateX(-16px) skewX(5deg) } 97.4% { opacity: 1; transform: translateX(-18px) skewX(6deg) } 97.7% { opacity: 0; transform: translateX(20px) skewX(-7deg) } 97.9% { opacity: 1; transform: translateX(10px) skewX(-4deg) } 98.2% { opacity: 1; transform: none } }
+@keyframes logo-glitch { 0%, 100% { opacity: 0; transform: none } 92% { opacity: 1; transform: translateX(-26px) skewX(8deg) } 92.3% { opacity: 0; transform: translateX(18px) skewX(-6deg) } 92.7% { opacity: 1; transform: translateX(14px) skewX(-5deg) } 92.9% { opacity: 0; transform: translateX(-20px) skewX(6deg) } 93.2% { opacity: 1; transform: translateX(-10px) skewX(3deg) } 93.5% { opacity: 1; transform: none } 96.8% { opacity: 0; transform: translateX(22px) skewX(-8deg) } 97.1% { opacity: 1; transform: translateX(-16px) skewX(5deg) } 97.4% { opacity: 0; transform: translateX(-18px) skewX(6deg) } 97.7% { opacity: 1; transform: translateX(20px) skewX(-7deg) } 97.9% { opacity: 0; transform: translateX(10px) skewX(-4deg) } 98.2% { opacity: 0; transform: none } }
+h2 { font-family: var(--titre); font-weight: 900; text-transform: uppercase; }
 h2 { margin: 2.5rem 0 .75rem; font-size: 1.05rem; text-shadow: 1px 0 var(--rose), -1px 0 var(--bleu); }
 h2::before { content: '// '; color: var(--cyan); }
 .intro { margin: 0; text-align: center; text-wrap: balance; }
@@ -94,4 +94,4 @@ pre { margin: .75rem 0; padding: 1rem; background: var(--panneau); border-left: 
 .cafe svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
 .sign p { flex-basis: 100%; margin: 0; text-align: center; font-size: .85rem; color: var(--doux); }
 .sign p a { display: inline-block; padding: .6rem .25rem; color: var(--encre); font-weight: 700; }
-@media (prefers-reduced-motion: reduce) { h1 { animation: none; } button, .fichier, .cafe { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .logo * { animation: none; } button, .fichier, .cafe { transition: none; } }
