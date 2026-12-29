@@ -10,6 +10,7 @@ import { mixDown, normalize, RATE, resample } from './sound.js';
 export { toHarpTab, chooseHarp, HARPS } from './harp.js';
 export { chordName, keyName, measures, meterText, moveOnStaff, noteName, toAbc, toMidi, staves, toMusicXML } from './score.js';
 export { changeNote, muteNote, removeNote, replaceBar } from './edit.js';
+export { toPdf } from './print.js';
 export { toSvg } from './staff.js';
 export { TICKS } from './quantize.js';
 export const VERSION = '0.2.0';
