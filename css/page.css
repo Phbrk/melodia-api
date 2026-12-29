@@ -16,7 +16,7 @@ body { margin: 0; overflow-anchor: none; min-height: 100vh; color: var(--encre);
   background: radial-gradient(ellipse at 100% 30%, #ff2a6d14, #0000 55%), radial-gradient(ellipse at 0 80%, #00f0ff10, #0000 55%) var(--fond); }
 main { max-width: 56rem; margin: 0 auto; padding: 1.25rem 1rem 3rem; }
 header { --ville: calc(max(0px, 50vw - 28rem) + 180px); height: 64px; border-bottom: 2px solid #a89d4c; background: linear-gradient(90deg, #1c1229 var(--ville), #0000 calc(var(--ville) + 60px)), url(../img/ville.svg) var(--ville) 100% no-repeat, linear-gradient(#10111c, #2a1238); }
-header h1 { max-width: 56rem; margin: 0 auto; padding: 0 1rem; line-height: 62px; }
+header h1 { max-width: 56rem; margin: 0 auto; padding: 0 1rem; display: flex; align-items: center; gap: .6rem; line-height: 62px; }
 h1, h2 { font-family: var(--titre); font-weight: 900; text-transform: uppercase; }
 h1 { font-size: 1.45rem; color: var(--neon); text-shadow: 2px 0 var(--rose), -2px 0 var(--bleu), 0 0 14px #fcee0a59; animation: decalage 7s steps(1) infinite; }
 @keyframes decalage {
