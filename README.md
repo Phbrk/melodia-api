@@ -84,10 +84,11 @@ const sheet = showSheet(document.querySelector('#partition'), {
 - Couleurs : variables CSS `--m-ink`, `--m-line` et `--m-wrong`. Une colonne a la classe `m-column` et porte `data-index`, le rang de sa note.
 - `figureIcon(figure)` dessine une figure seule, pour un bouton. `js/figures.js` donne `FIGURES`, `figureName`, `cutBars` et le reste du calcul, sans navigateur.
 
-### `js/sheet-photo.js` : lire une partition en photo
+### `js/sheet-photo.js` : lire une partition en photo ou en PDF
 
 `readSheetPhoto(file)` rend une promesse de `{ image, staves, sharps, meter }` pour une partition imprimée : notes, altérations, barres, durées et silences, portée par portée (détail en tête de `readSheet`, dans `js/omr.js`). `wrongBars(staves, meter)`, dans `js/omr.js`, donne les mesures à relire. C'est du calcul classique, sans IA, sur l'appareil.
-Une petite image du web (interligne de 4 pixels, lignes pâles, filigrane) se lit aussi. D'un accord ou de deux voix, il reste la note du haut. Une portée qui passe de la clé de fa à la clé de sol est rendue en deux morceaux.
+Un PDF se lit de la même façon, toutes ses pages à la suite : `readSheetPhoto(file, { onPage(lues, total) {} })`. pdf.js (`js/pdf/`) n'est téléchargé qu'à ce moment-là. `joinPages`, dans `js/omr.js`, réunit les pages.
+Une petite image du web (interligne de 4 pixels, lignes pâles, filigrane) se lit aussi. D'un accord ou de deux voix, il reste la note du haut. Une portée qui passe de la clé de fa à la clé de sol est rendue en deux morceaux. `lower: true` marque une portée reliée à celle du dessus : la main gauche d'un piano.
 Les liaisons, les notes d'agrément et les doubles points ne sont pas lus. Une partition manuscrite ne se lit pas.
 
 ### `js/played.js` : le rythme de ce qui se joue, en direct
