@@ -164,9 +164,14 @@ Ils servent à régler et à mesurer, et ne sont pas dans le dépôt. Les deux s
 - [GuitarSet](https://zenodo.org/record/3371780), Q. Xi, R. Bittner, J. Pauwels, X. Ye, J. P. Bello
 - [TinySOL](https://zenodo.org/record/3685367), C. E. Cella, D. Ghisi, V. Lostanlen, F. Lévy, J. Fineberg, Y. Maresz
 
+## Licence
+
+Le code est open source, sous [licence MIT](LICENSE) : tu peux l'utiliser, le modifier et le partager, y compris dans un projet commercial, en gardant la mention de copyright.
+Les noms, les logos, les icônes et leurs animations ne sont pas couverts : tous droits réservés, détails dans [NOTICE.txt](NOTICE.txt).
+
 ## Licences tierces
 
-Signes de musique (`js/glyphs.js`) : police Bravura, © Steinberg, [SIL Open Font License 1.1](LICENSE-bravura.txt).
+Signes de musique (`js/glyphs.js`) : police Bravura, © Steinberg, [SIL Open Font License 1.1](fonts/LICENSE-bravura.txt).
 Polices Orbitron et Rajdhani (`fonts/`) : SIL Open Font License 1.1, textes à côté des fichiers. Le thème est le Cyberpunk de Harpsistant.
 
 Le nom animé de l'en-tête vient de `.github/logo-melodia.js` (dépôt Phbrk/assets), aplati en deux tracés dans `index.html` ; le glitch est dans `css/page.css`.
