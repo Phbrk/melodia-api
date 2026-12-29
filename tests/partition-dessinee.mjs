@@ -1,0 +1,44 @@
+// Partition dessinée ici même, pour essayer la lecture d'une photo sans garder d'image dans le dépôt.
+const SP = 16, LEFT = 60, WIDE = 800;
+/**
+ * `lines` : par portée, une suite de degrés (0 : ligne du bas), '|' pour une barre, '_' pour un vide. Une note peut aussi être
+ * {s, kind: 'half', dot, flag} ou {beam: [degrés], two} ; un silence, {rest: 'half'|'whole'}.
+ */
+export function draw(lines, { tilt = 0, shade = 0 } = {}) {
+  const w = WIDE + 2 * LEFT, h = 160 + lines.length * 220, ink = new Uint8Array(w * h);
+  const dot = (x, y, v = 1) => { x = Math.round(x); y = Math.round(y + (x - w / 2) * tilt); if (x >= 0 && y >= 0 && x < w && y < h) ink[y * w + x] = v; };
+  const box = (x0, y0, x1, y1) => { for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) dot(x, y); };
+  const oval = (x, y, k = 1, v = 1) => {
+    for (let b = -SP; b <= SP; b++) for (let a = -SP; a <= SP; a++) {
+      const u = a * .94 - b * .34, t = a * .34 + b * .94;
+      if ((u / (SP * .62)) ** 2 + (t / (SP * .43)) ** 2 <= k) dot(x + a, y + b, v);
+    }
+  };
+  const at = lines.map((line, i) => {
+    const low = 200 + i * 220, seen = [];
+    for (let k = 0; k < 5; k++) box(LEFT, low - k * SP - 1, LEFT + WIDE, low - k * SP + 1);
+    box(LEFT + WIDE - 3, low - 4 * SP, LEFT + WIDE, low);
+    let x = LEFT + 130;
+    for (const s of line) {
+      if (s === '|') { box(x, low - 4 * SP, x + 3, low); x += 45; continue; }
+      if (s === '_') { x += 50; continue; }
+      if (s.rest) { const top = low - (s.rest === 'whole' ? 3 : 2.5) * SP; box(x - 10, top, x + 10, top + SP / 2); x += 50; continue; }
+      if (s.beam) {
+        const y = d => low - d * SP / 2, tip = Math.max(...s.beam.map(y)) + 3.5 * SP, from = x;
+        for (const d of s.beam) { oval(x, y(d)); box(x - 9, y(d), x - 7, tip); seen.push(d); x += 36; }
+        for (let k = 0; k <= !!s.two; k++) box(from - 9, tip - k * 12 - 8, x - 36 - 7, tip - k * 12);
+        x += 14; continue;
+      }
+      const note = s.s === undefined ? { s } : s, y = low - note.s * SP / 2;
+      oval(x, y);
+      if (note.kind === 'half') oval(x, y, .3, 0);
+      if (note.s >= 4) box(x - 9, y, x - 7, y + 3.5 * SP); else box(x + 7, y - 3.5 * SP, x + 9, y);
+      if (note.dot) box(x + 18, y - (note.s % 2 ? 3 : 11), x + 24, y + (note.s % 2 ? 3 : -5));
+      seen.push(note.s); x += 50;
+    }
+    return seen;
+  });
+  // Papier gris, plus sombre d'un côté si `shade`.
+  const data = Uint8Array.from(ink, (v, i) => (v ? 40 : 235) * (1 - shade * (i % w) / w));
+  return { image: { data, w, h }, at };
+}
