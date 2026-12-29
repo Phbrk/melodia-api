@@ -40,7 +40,7 @@ Le dossier `js/` peut aussi être copié dans l'appli, ce qui lui permet de marc
 | Fonction | Rend |
 | --- | --- |
 | `analyze(channels, rate, { title })` | un morceau (voir plus bas), ou `null` si le son est silencieux ou dure moins de deux secondes. `channels` : une `Float32Array`, ou un tableau d'une par voie |
-| `toSvg(song, { width, view, touch })` | la partition, en texte SVG, de la couleur du texte autour. `touch: true` ajoute des zones à toucher : `data-note` (rang de la note de la mélodie), `data-bar` et `data-track` (mesure et piste). Les têtes de note portent `data-head` et `data-of` (rang et piste) |
+| `toSvg(song, { width, view, touch, names })` | la partition, en texte SVG, de la couleur du texte autour. `names` change le nom des portées (`{ bass: 'Bass' }`). `touch: true` ajoute des zones à toucher : `data-note` (rang de la note de la mélodie), `data-bar` et `data-track` (mesure et piste). Les têtes de note portent `data-head` et `data-of` (rang et piste) |
 | `toMusicXML(song, { view })` | la partition, pour MuseScore et les autres éditeurs |
 | `toMidi(song, { view })` | un fichier MIDI (`Uint8Array`), une piste par portée. En vue `'melody'`, les accords y sont aussi |
 | `toAbc(song)` | la mélodie et le nom des accords, en texte |
@@ -65,6 +65,21 @@ Les corrections rendent un nouveau morceau sans toucher à l'ancien : pour annul
 | `analyzeInBackground(channels, rate, options)` | une promesse du morceau, calculé sans figer l'écran |
 | `play(song, { chords, from, onEnd, onNote })` | joue la mélodie et ses accords, d'un son de piano électrique calculé sur place (`voice.js`), et rend une fonction qui l'arrête. `from` : l'instant où commencer. `onEnd` reçoit l'instant de l'arrêt, à redonner à `from` pour reprendre, ou `null` à la fin du morceau. `onNote` reçoit le rang de la note entendue, ou `null` |
 | `sound(midi)` | fait entendre une note, brièvement |
+
+### `js/editor.js` : corriger la partition
+
+`createEditor(box, { lang, views, onChange })` pose dans un élément la partition à écouter et à corriger, celle de la page Melodia : lecture, pas à pas, glisser une note, la rendre muette, la supprimer, reprendre une mesure d'une autre piste, annuler. La page Melodia et Harpsistant s'en servent.
+
+```js
+import { createEditor } from 'https://melodia.phbrk.fr/js/editor.js';
+const editor = createEditor(document.querySelector('#partition'), { onChange: song => {} });
+editor.open(song);                                    // le morceau rendu par l'analyse
+```
+
+- `lang` : `'fr'` (par défaut) ou `'en'`. `views` : les vues proposées, `['melody', 'piano', 'tracks']` par défaut.
+- `onChange(song)` reçoit le morceau à l'ouverture et après chaque correction. `editor.song` et `editor.view` les donnent aussi.
+- `editor.stop()` arrête la lecture, `editor.close()` retire l'éditeur.
+- Les couleurs suivent la page avec les variables CSS `--m-ink`, `--m-bg`, `--m-chosen`… (début de `STYLE` dans le fichier). `--m-top` : la hauteur d'un en-tête fixe, sous lequel la barre de lecture se cale.
 
 ### Un morceau
 
