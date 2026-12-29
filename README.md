@@ -89,6 +89,18 @@ const sheet = showSheet(document.querySelector('#partition'), {
 `readSheetPhoto(file)` rend une promesse de `{ image, staves, sharps, meter }` pour une partition imprimée : notes, altérations, barres, durées et silences, portée par portée (détail en tête de `readSheet`, dans `js/omr.js`). `wrongBars(staves, meter)`, dans `js/omr.js`, donne les mesures à relire. C'est du calcul classique, sans IA, sur l'appareil.
 Les liaisons, les notes d'agrément et les doubles points ne sont pas lus. Une partition manuscrite ne se lit pas.
 
+### `js/played.js` : le rythme de ce qui se joue, en direct
+
+`followRhythm({ tempo, sure, stop, hush })` rend une fonction à rappeler à chaque nouvelle note d'une mélodie jouée au micro, sans métronome. Elle donne le tempo, la durée de chaque note et les silences, avec les mêmes divisions que `sheet.js`.
+
+```js
+import { followRhythm } from 'https://melodia.phbrk.fr/js/played.js';
+const write = followRhythm({ tempo: 90 });             // le tempo attendu, à peu près
+write([{ start: 0, end: .6 }, { start: .67, end: .9 }]);   // en secondes → { tempo, notes: [{ ticks, rest }, …] }
+```
+
+La reconnaissance des notes reste à la page : Harpsistant a la sienne, faite pour l'harmonica. La mesure (3/4, 4/4…) et la levée ne se devinent pas. Un tempo et son double donnent la même musique : `tempo` aide à choisir.
+
 ### `js/editor.js` : corriger la partition
 
 `createEditor(box, { lang, views, onChange })` pose dans un élément la partition à écouter et à corriger, celle de la page Melodia : lecture, pas à pas, glisser une note, la rendre muette, la supprimer, reprendre une mesure d'une autre piste, annuler. La page Melodia et Harpsistant s'en servent.
