@@ -2,8 +2,4 @@
 # Une ligne par nouveauté majeure : la date, un espace, une phrase courte. La plus récente en haut.
 # Les lignes qui commencent par # ne sont pas affichées.
 
-29/12/2026 Rends une note muette pour faire un essai, sans la supprimer.
-28/12/2026 Avance dans la mélodie note par note, avec le mode pas à pas.
-28/12/2026 Corrige la mélodie au doigt : glisse une note, supprime-la ou remplace une mesure.
-28/12/2026 Une version piano à deux mains, avec les accords à la main gauche.
-28/12/2026 Première version : fais écouter un morceau, et sa mélodie s'écrit en partition et en tablature d'harmonica.
+29/12/2026 Première version : fais écouter un morceau, sa mélodie s'écrit en partition, et tu peux la corriger et la jouer.
