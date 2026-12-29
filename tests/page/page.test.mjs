@@ -1,11 +1,12 @@
 // La page, dans un vrai navigateur au format téléphone. `CHROMIUM` donne son chemin ; sinon, le Chrome installé.
+// `MOTEUR=webkit` : le moteur de Safari, avec le micro simulé du moteur.
 import assert from 'node:assert/strict';
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { extname, join, normalize } from 'node:path';
 import { after, afterEach, before, beforeEach, test } from 'node:test';
-import { chromium } from 'playwright-core';
+import { chromium, webkit } from 'playwright-core';
 import { perform, toWav, TUNE } from '../son.mjs';
 
 const ROOT = join(import.meta.dirname, '../..'), TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.woff2': 'font/woff2' };
@@ -14,6 +15,7 @@ const server = createServer(async (q, r) => {
   const path = normalize(new URL(q.url, 'http://x').pathname).replace(/^\/$/, '/index.html');
   try { const data = await readFile(join(ROOT, path)); r.writeHead(200, { 'content-type': TYPES[extname(path)] ?? 'text/plain' }).end(data); } catch { r.writeHead(404).end(); }
 });
+const safari = process.env.MOTEUR === 'webkit';
 let browser, context, page, url, folder, trouble;
 
 before(async () => {
@@ -21,7 +23,7 @@ before(async () => {
   url = `http://127.0.0.1:${server.address().port}/`;
   folder = await mkdtemp(join(tmpdir(), 'melodia-'));
   await writeFile(join(folder, 'micro.wav'), sound);
-  browser = await chromium.launch({
+  browser = safari ? await webkit.launch({ args: ['--features=+MockCaptureDevices,+RequiresUserGestureForAudioPlayback'] }) : await chromium.launch({
     ...process.env.CHROMIUM ? { executablePath: process.env.CHROMIUM } : { channel: 'chrome' },
     args: ['--autoplay-policy=no-user-gesture-required', '--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', `--use-file-for-fake-audio-capture=${join(folder, 'micro.wav')}`],
   });
@@ -68,7 +70,27 @@ test('le micro donne aussi une partition', async () => {
   await page.waitForFunction(() => /depuis 7 s/.test(document.querySelector('#etat').textContent));
   await page.click('#ecouter');
   await page.waitForSelector('.m-score svg');
-  assert.ok(await heads() >= 8);
+  assert.ok(await heads() >= (safari ? 1 : 8));            // le micro simulé de WebKit ne joue que quelques bips
+});
+
+test('sur iPhone, le mode silencieux ne coupe pas la lecture, et le micro s’ouvre encore après', async () => {
+  // Le réglage du son d'un iPhone, que les navigateurs d'ordinateur n'ont pas. Il refuse le micro à une page qui ne fait que jouer.
+  await page.evaluate(() => {
+    const session = { type: 'auto' }, media = navigator.mediaDevices, ask = media.getUserMedia.bind(media);
+    Object.defineProperty(navigator, 'audioSession', { value: session, configurable: true });
+    media.getUserMedia = async o => { if (session.type === 'playback') throw new DOMException('', 'InvalidStateError'); return ask(o); };
+    window.media = media;
+  });
+  const kind = () => page.evaluate(() => navigator.audioSession.type);
+  await open();
+  await page.click('.m-play');
+  await page.waitForSelector('.m-played');
+  assert.equal(await kind(), 'playback');
+  await page.click('#ecouter');
+  await page.waitForFunction(() => /J'écoute/.test(document.querySelector('#etat').textContent));
+  assert.equal(await kind(), 'play-and-record');
+  await page.click('#ecouter');
+  assert.equal(await kind(), 'auto');
 });
 
 test('un fichier illisible le dit', async () => {
@@ -76,7 +98,8 @@ test('un fichier illisible le dit', async () => {
   await page.getByText("Ce fichier n'a pas pu être lu.").waitFor();
 });
 
-test('glisser une note la change, seulement si elle est choisie', async () => {
+// Le doigt qui glisse ne se simule que dans Chrome.
+test('glisser une note la change, seulement si elle est choisie', { skip: safari }, async () => {
   await open();
   const touch = await context.newCDPSession(page), send = (type, x, y) => touch.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y }] });
   const slide = async dy => {
@@ -98,6 +121,18 @@ test('glisser une note la change, seulement si elle est choisie', async () => {
   assert.notEqual(await tab(), first);
   await page.click('.m-undo');
   assert.equal(await tab(), first);
+});
+
+test('glisser une note à la souris la change', async () => {
+  await open();
+  const zone = page.locator('[data-note="4"]').first();
+  await zone.scrollIntoViewIfNeeded();
+  const r = await zone.boundingBox(), x = r.x + r.width / 2, y = r.y + r.height / 2;
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x, y - 28, { steps: 8 });
+  await page.mouse.up();
+  assert.equal(await page.textContent('.m-note'), 'Ré');
 });
 
 test('supprimer et décaler une note, puis tout annuler', async () => {
@@ -172,7 +207,8 @@ test('les fichiers se téléchargent, dans la vue choisie', async () => {
   }
 });
 
-test('la page marche hors ligne après une première visite', async () => {
+// Playwright ne sait pas couper le réseau de WebKit avec une page gardée.
+test('la page marche hors ligne après une première visite', { skip: safari }, async () => {
   await page.evaluate(() => navigator.serviceWorker.ready);
   await page.reload();
   await open();

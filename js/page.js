@@ -84,7 +84,8 @@ for (const button of document.querySelectorAll('[data-format]')) button.onclick 
   a.href = URL.createObjectURL(new Blob([make(editor.song, { view: editor.view })], { type }));
   a.download = `${editor.song.title.replace(/[^\p{L}\p{N} _-]/gu, '').trim() || 'melodie'}.${button.dataset.format}`;
   a.click();
-  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  // L'iPhone demande d'abord s'il faut télécharger : le fichier doit encore être là quand on répond.
+  setTimeout(() => URL.revokeObjectURL(a.href), 60000);
 };
 
 // Pied de page. L'adresse n'est pas écrite en entier, pour ne pas la donner aux robots à spam.
