@@ -37,7 +37,7 @@ export function draw(lines, { tilt = 0, shade = 0, small = 1 } = {}) {
       const note = s.s === undefined ? { s } : s, y = low - note.s * SP / 2;
       oval(x, y);
       if (note.kind === 'half') oval(x, y, .3, 0);
-      if (note.s >= 4) box(x - 9, y, x - 7, y + 3.5 * SP); else box(x + 7, y - 3.5 * SP, x + 9, y);
+      if (note.s >= 4) box(x - 9, y, x - 7, low - Math.min(note.s, ...note.under ?? []) * SP / 2 + 3.5 * SP); else box(x + 7, y - 3.5 * SP, x + 9, y);
       for (const u of note.under ?? []) { oval(x, low - u * SP / 2); if (note.kind === 'half') oval(x, low - u * SP / 2, .3, 0); }
       if (note.dot) box(x + 18, y - (note.s % 2 ? 3 : 11), x + 24, y + (note.s % 2 ? 3 : -5));
       seen.push(note.s); x += 50;

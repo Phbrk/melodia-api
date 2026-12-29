@@ -266,7 +266,8 @@ function ellipse(a, b, tilt, from, to) {
 /**
  * Lit une page. Rend {image, staves, sharps, meter} : l'image redressée, l'armure (bémols en négatif), la mesure devinée et, par portée :
  * `clef` ('sol' ou 'fa'), `lower` (reliée à la portée au-dessus : la main gauche d'un piano), `x0`, `x1`, `sp` (interligne), `y(x)` (ligne du bas), `bars` (places des barres),
- * `notes` : {x, step, acc, kind, ticks, joined} (step 0 : ligne du bas ; acc : 1, 0, -1 ou null ; joined : barrée avec la suivante),
+ * `notes` : {x, step, acc, kind, ticks, joined, under} (step 0 : ligne du bas ; acc : 1, 0, -1 ou null ; joined : barrée avec la suivante ;
+ * under, s'il y en a : les autres notes de l'accord, {step, acc}, de haut en bas),
  * `rests` : {x, ticks}. Les durées sont en divisions d'une noire (24), comme dans `figures.js`.
  */
 export function readSheet(image) {
@@ -541,6 +542,8 @@ function read(image, fine = false) {
         }
       }
     }
+    // Sur une petite image, les têtes d'un accord se collent en une seule tache : ses deux bouts passent d'abord, jamais son milieu.
+    if (fine) for (const c of cand) if (c.kind === 'black' && [1, -1].every(k => share(bin, full, c.x, Math.round(c.y + k * SP / 2)) > .88)) c.v -= .5;
     cand.sort((a, b) => b.v - a.v);
     const notes = [];
     for (const c of cand) {
@@ -553,6 +556,8 @@ function read(image, fine = false) {
       const found = c.kind === 'whole' ? null : stem(c.x, c.y);
       if (!found && c.kind !== 'whole') continue;
       c.stem = found;
+      // Un creux entre deux barres de croches non plus : sa hampe porte déjà une note noire.
+      if (c.kind === 'half' && notes.some(n => n.kind === 'black' && Math.abs(n.stem.x - found.x) <= 3 && c.y > Math.min(n.y, n.stem.tip) - SP * .5 && c.y < Math.max(n.y, n.stem.tip) + SP * .5)) continue;
       // Un creux entre une hampe et son crochet n'est pas une blanche.
       if (!fine && c.kind === 'half' && notes.some(n => n.kind === 'black' && Math.abs(n.x - c.x) < SP * 1.4 && Math.abs(n.y - c.y) < SP * 4)) continue;
       const part = parts[at(label, c.x, c.y) || at(label, c.x, c.y - 3) || at(label, c.x, c.y + 3) || at(label, c.x - Math.round(SP * .5), c.y)];
@@ -683,7 +688,7 @@ function read(image, fine = false) {
     }
     return {
       clef, lower: !!st.lower, key: st.later ? null : key, x0: st.x0, x1: st.x1, sp: st.sp, y: st.y, bars, rests,
-      notes: real.filter(n => !bars.some(b => b < n.x && n.x > st.x1 - SP * 3 && n.x - b < SP * 2)).map(n => ({ x: n.x, step: n.s, acc: n.acc, kind: n.kind, ticks: n.ticks, joined: n.joined }))
+      notes: real.filter(n => !bars.some(b => b < n.x && n.x > st.x1 - SP * 3 && n.x - b < SP * 2)).map(n => ({ x: n.x, step: n.s, acc: n.acc, kind: n.kind, ticks: n.ticks, joined: n.joined, stem: n.stem }))
     };
   });
   const sharps = settleKeys(out);
@@ -705,7 +710,7 @@ function keyAlter(step, sharps, clef) {
 export function rekey(s, from, to) {
   if (from !== to) for (const b of barsOf(s)) {
     const held = new Set();
-    for (const n of b.notes) {
+    for (const n of b.notes.flatMap(n => [n, ...n.under ?? []])) {
       if (n.acc == null && !held.has(n.step) && keyAlter(n.step, from, s.clef) !== keyAlter(n.step, to, s.clef)) n.acc = keyAlter(n.step, from, s.clef);
       if (n.acc != null) held.add(n.step);
     }
@@ -741,9 +746,17 @@ export function joinPages(pages) {
   return { image: { data, w, h }, staves, sharps, meter };
 }
 
-/** L'harmonica joue une note à la fois : d'un accord, ou de deux voix sur la même portée, il reste la note du haut. */
+/** La mélodie est en haut : d'un accord, il reste une note, celle du haut, et les autres dans son `under`. De deux voix sur la même portée, il reste celle du haut. */
 function melodyOnly(s) {
-  s.notes = s.notes.filter(n => !s.notes.some(m => m.step > n.step && Math.abs(m.x - n.x) < SP * .9));
+  const under = (m, n) => m.step > n.step && Math.abs(m.x - n.x) < SP * .9;
+  const chord = (m, n) => m.stem && n.stem ? m.stem.dir === n.stem.dir && Math.abs(m.stem.x - n.stem.x) < SP * .3 : m.ticks === n.ticks;
+  const top = s.notes.filter(n => !s.notes.some(m => under(m, n)));
+  for (const m of top) {
+    const low = s.notes.filter(n => under(m, n) && chord(m, n)).sort((a, b) => b.step - a.step);
+    if (low.length) m.under = low.map(({ step, acc }) => ({ step, acc }));
+  }
+  s.notes = top;
+  for (const n of top) delete n.stem;
   for (const b of barsOf(s)) for (const long of b.notes) if (long.kind === 'whole') {
     const rest = b.notes.filter(n => n !== long);
     // Une ronde remplit sa mesure : ce qui s'y joue en même temps est une autre voix.
