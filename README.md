@@ -87,6 +87,7 @@ const sheet = showSheet(document.querySelector('#partition'), {
 ### `js/sheet-photo.js` : lire une partition en photo
 
 `readSheetPhoto(file)` rend une promesse de `{ image, staves, sharps, meter }` pour une partition imprimée : notes, altérations, barres, durées et silences, portée par portée (détail en tête de `readSheet`, dans `js/omr.js`). `wrongBars(staves, meter)`, dans `js/omr.js`, donne les mesures à relire. C'est du calcul classique, sans IA, sur l'appareil.
+Une petite image du web (interligne de 4 pixels, lignes pâles, filigrane) se lit aussi. D'un accord ou de deux voix, il reste la note du haut. Une portée qui passe de la clé de fa à la clé de sol est rendue en deux morceaux.
 Les liaisons, les notes d'agrément et les doubles points ne sont pas lus. Une partition manuscrite ne se lit pas.
 
 ### `js/editor.js` : corriger la partition
