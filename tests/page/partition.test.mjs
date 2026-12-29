@@ -5,7 +5,7 @@ import { createServer } from 'node:http';
 import { join, normalize } from 'node:path';
 import { deflateSync } from 'node:zlib';
 import { after, before, test } from 'node:test';
-import { chromium } from 'playwright-core';
+import { chromium, webkit } from 'playwright-core';
 import { draw } from '../partition-dessinee.mjs';
 
 const ROOT = join(import.meta.dirname, '../..');
@@ -18,7 +18,7 @@ let browser, page, own;
 before(async () => {
   await new Promise(done => server.listen(0, done));
   own = server.address().port;
-  browser = await chromium.launch(process.env.CHROMIUM ? { executablePath: process.env.CHROMIUM } : { channel: 'chrome' });
+  browser = process.env.MOTEUR === 'webkit' ? await webkit.launch() : await chromium.launch(process.env.CHROMIUM ? { executablePath: process.env.CHROMIUM } : { channel: 'chrome' });
   page = await browser.newPage({ viewport: { width: 390, height: 800 } });
   await page.goto(`http://localhost:${own}/vide`);
 });

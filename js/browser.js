@@ -32,6 +32,10 @@ export async function readFile(file) {
   return { channels: Array.from({ length: audio.numberOfChannels }, (_, i) => audio.getChannelData(i)), rate: audio.sampleRate };
 }
 
+// L'iPhone demande à quoi sert le son : pour jouer seulement, le bouton silencieux ne le coupe plus, mais le micro est refusé.
+const session = type => { if (navigator.audioSession) navigator.audioSession.type = type; };
+const aloud = () => { if (navigator.audioSession?.type !== 'play-and-record') session('playback'); };
+
 const RECORDER = `registerProcessor('melodia', class extends AudioWorkletProcessor {
   process([[x]]) { if (x) this.port.postMessage(x.slice()); return true; }
 });`;
@@ -41,6 +45,7 @@ const RECORDER = `registerProcessor('melodia', class extends AudioWorkletProcess
  * `onLevel` reçoit le volume, de 0 à 1, plusieurs fois par seconde. À appeler depuis un geste (un clic).
  */
 export async function listen({ onLevel = () => {} } = {}) {
+  session('play-and-record');
   const context = new AudioContext();
   let stream;
   try {
@@ -53,6 +58,7 @@ export async function listen({ onLevel = () => {} } = {}) {
   } catch (e) {
     stream?.getTracks().forEach(t => t.stop());
     context.close();
+    session('auto');
     throw e;
   }
   const parts = [], source = context.createMediaStreamSource(stream), node = new AudioWorkletNode(context, 'melodia', { numberOfOutputs: 0 });
@@ -72,6 +78,7 @@ export async function listen({ onLevel = () => {} } = {}) {
       let at = 0;
       for (const p of parts) { x.set(p, at); at += p.length; }
       context.close();
+      session('auto');
       return { channels: [x], rate };
     },
   };
@@ -83,6 +90,7 @@ export async function listen({ onLevel = () => {} } = {}) {
  * `from` : l'instant du morceau où commencer. `onEnd` reçoit l'instant où on l'a arrêtée, pour reprendre, ou `null` si elle est allée au bout.
  */
 export function play(song, { chords = true, onEnd = () => {}, onNote = () => {}, from = song.notes[0]?.start ?? 0 } = {}) {
+  aloud();
   const context = new AudioContext(), voice = createVoice(context), start = context.currentTime + .1, zero = from;
   schedule(voice, song, { start, from, chords });
   const last = song.notes.at(-1)?.end ?? 0;
@@ -104,6 +112,7 @@ export function play(song, { chords = true, onEnd = () => {}, onNote = () => {},
 let own = null;
 /** Fait entendre une note, brièvement : pour savoir ce qu'on écrit. */
 export function sound(midi) {
+  aloud();
   if (!own) { const context = new AudioContext(); own = { context, voice: createVoice(context) }; }
   own.context.resume();
   const now = own.context.currentTime + .01;

@@ -202,6 +202,7 @@ Une mélodie noyée dans des instruments de même registre et de même force, co
 ```
 npm test                                  # les calculs, sans navigateur ni installation
 npm ci && npm run test:page               # la page, dans le Chrome installé (ou celui de la variable CHROMIUM)
+MOTEUR=webkit npm run test:page          # la même chose avec le moteur de Safari (npx playwright-core install webkit)
 python mesures/morceaux.py dossier        # fabrique les morceaux d'essai (voir l'en-tête du fichier)
 python mesures/enregistrements.py GuitarSet TinySOL dossier   # de vrais enregistrements (idem)
 npm run mesurer -- dossier                # mesure la qualité dessus
