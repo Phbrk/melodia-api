@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import { join, normalize } from 'node:path';
+import { deflateSync } from 'node:zlib';
 import { after, before, test } from 'node:test';
 import { chromium } from 'playwright-core';
 import { draw } from '../partition-dessinee.mjs';
@@ -62,4 +63,41 @@ test('une photo se lit depuis un autre site', async () => {
     return { meter, notes: staves.map(s => s.notes.map(n => n.ticks)), low: typeof staves[0].y(100) };
   }, { data: [...image.data], w: image.w, h: image.h, port: own });
   assert.deepEqual(read, { meter: '4/4', notes: [[24, 24, 48, 24, 24, 24, 24]], low: 'number' });
+});
+
+/** Un PDF fabriqué ici : une image grise par page. */
+function pdfOf(images) {
+  const parts = [Buffer.from('%PDF-1.4\n')], offsets = [], size = () => parts.reduce((n, p) => n + p.length, 0);
+  const object = (head, body) => { offsets.push(size()); parts.push(Buffer.from(`${offsets.length} 0 obj\n<<${head}${body ? `/Length ${body.length}` : ''}>>\n`), ...(body ? [Buffer.from('stream\n'), body, Buffer.from('\nendstream\n')] : []), Buffer.from('endobj\n')); };
+  object('/Type/Catalog/Pages 2 0 R');
+  object(`/Type/Pages/Count ${images.length}/Kids[${images.map((_, i) => `${3 + i * 3} 0 R`).join(' ')}]`);
+  images.forEach(({ data, w, h }, i) => {
+    const n = 3 + i * 3, W = w / 2, H = h / 2;
+    object(`/Type/Page/Parent 2 0 R/MediaBox[0 0 ${W} ${H}]/Contents ${n + 1} 0 R/Resources<</XObject<</I ${n + 2} 0 R>>>>`);
+    object('', Buffer.from(`q ${W} 0 0 ${H} 0 0 cm /I Do Q`));
+    object(`/Type/XObject/Subtype/Image/Width ${w}/Height ${h}/ColorSpace/DeviceGray/BitsPerComponent 8/Filter/FlateDecode`, deflateSync(Buffer.from(data)));
+  });
+  const at = size();
+  parts.push(Buffer.from(`xref\n0 ${offsets.length + 1}\n0000000000 65535 f \n${offsets.map(o => `${String(o).padStart(10, '0')} 00000 n \n`).join('')}trailer\n<</Size ${offsets.length + 1}/Root 1 0 R>>\nstartxref\n${at}\n%%EOF`));
+  return Buffer.concat(parts);
+}
+
+test('un PDF de plusieurs pages se lit à la suite, depuis un autre site', async () => {
+  const blank = { data: new Uint8Array(920 * 600).fill(255), w: 920, h: 600 };
+  const pdf = pdfOf([blank, draw([[5, 5, 6, 6, '|', 7, 7, 7, 7]]).image, draw([[4, 4, 5, 5], [6, 6, 6, 6]]).image]);
+  const read = await page.evaluate(async ({ bytes, port }) => {
+    const { readSheetPhoto } = await import(`http://127.0.0.1:${port}/js/sheet-photo.js`), seen = [];
+    // Sans type : certains téléphones n'en donnent pas.
+    const { staves, image } = await readSheetPhoto(new Blob([Uint8Array.from(atob(bytes), c => c.charCodeAt(0))]), { onPage: (n, all) => seen.push([n, all]) });
+    return { seen, tall: image.data.length === image.w * image.h, notes: staves.map(s => s.notes.map(n => n.step)), below: staves.every((s, i) => !i || s.y(100) > staves[i - 1].y(100)) };
+  }, { bytes: pdf.toString('base64'), port: own });
+  assert.deepEqual(read, { seen: [[0, 3], [1, 3], [2, 3], [3, 3]], tall: true, notes: [[5, 5, 6, 6, 7, 7, 7, 7], [4, 4, 5, 5], [6, 6, 6, 6]], below: true });
+});
+
+test('un PDF abîmé donne une erreur, sans bloquer la suite', async () => {
+  const message = await page.evaluate(async port => {
+    const { readSheetPhoto } = await import(`http://127.0.0.1:${port}/js/sheet-photo.js`);
+    return readSheetPhoto(new Blob(['%PDF-1.4 rien'], { type: 'application/pdf' })).then(() => '', e => e.name);
+  }, own);
+  assert.ok(message);
 });

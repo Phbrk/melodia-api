@@ -265,7 +265,7 @@ function ellipse(a, b, tilt, from, to) {
 
 /**
  * Lit une page. Rend {image, staves, sharps, meter} : l'image redressée, l'armure (bémols en négatif), la mesure devinée et, par portée :
- * `clef` ('sol' ou 'fa'), `x0`, `x1`, `sp` (interligne), `y(x)` (ligne du bas), `bars` (places des barres),
+ * `clef` ('sol' ou 'fa'), `lower` (reliée à la portée au-dessus : la main gauche d'un piano), `x0`, `x1`, `sp` (interligne), `y(x)` (ligne du bas), `bars` (places des barres),
  * `notes` : {x, step, acc, kind, ticks, joined} (step 0 : ligne du bas ; acc : 1, 0, -1 ou null ; joined : barrée avec la suivante),
  * `rests` : {x, ticks}. Les durées sont en divisions d'une noire (24), comme dans `figures.js`.
  */
@@ -317,7 +317,24 @@ function read(image, fine = false) {
 
   const middle = (x, y) => { let t = 0; for (let j = -1; j <= 1; j++) for (let i = -3; i <= 3; i++) t += img.data[Math.min(h - 1, y + j) * w + x + i] ?? 255; return t / 21; };
   const cheek = side => { const pts = []; for (let y = -3; y <= 3; y++) for (let x = Math.round(SP * .5); x <= Math.round(SP * .68); x++) pts.push([x * side, y]); return pts; };
+  const spot = ellipse(SP * .19, SP * .19, 0, 0, 1), halo = ellipse(SP * .48, SP * .48, 0, .85, 1.02);
+  /** Une ronde déborde des deux côtés d'une tête de blanche. Une ligne fine ne compte pas. */
+  const broad = (x, y) => [-1, 1].every(k => { let n = 0; for (let v = -2; v <= 2; v++) for (const o of [.7, .76]) n += at(clean, Math.round(x + k * o * SP), y + v); return n >= 8; });
   const cheekL = cheek(-1), cheekR = cheek(1);
+
+  // Portées d'un même système : la barre du début les relie. La mélodie est sur celle du haut.
+  staves.forEach((st, i) => {
+    const up = staves[i - 1];
+    if (!up || Math.abs(up.x0 - st.x0) > SP * 1.5) return;
+    const from = Math.round(up.y(up.x0)) + 4, to = Math.round(st.y(st.x0) - 4 * st.sp) - 4;
+    for (let x = Math.round(Math.min(st.x0, up.x0)) - 6; x <= Math.max(st.x0, up.x0) + 6 && !st.lower; x++) {
+      let n = 0; for (let y = from; y < to; y++) n += at(lines, x, y) || at(lines, x + 1, y) ? 1 : 0;
+      if (to > from && n > (to - from) * .85) st.lower = true;
+    }
+  });
+  /** De combien un point dépasse d'une portée, et s'il est plus près d'une autre. */
+  const beyond = (st, x, y) => Math.max(0, y - st.y(x), st.y(x) - 4 * st.sp - y);
+  const elsewhere = (st, x, y) => { const d = beyond(st, x, y); return d > SP && [-1, 1].some(k => { const o = staves[staves.findIndex(s => s.y === st.y) + k]; return o && beyond(o, x, y) < d; }); };
 
   /** Longueur de trait vertical partant de (x, y) dans une direction, en suivant un léger biais. */
   const stroke = (x, y, dir) => {
@@ -485,7 +502,6 @@ function read(image, fine = false) {
     return false;
   });
 
-  const keyVotes = { sol: [], fa: [] };
   // Une portée qui change de clé se lit en deux morceaux, un par clé.
   const pieces = staves.flatMap(st => {
     const c = readClef(st).clef === 'fa' && change(st);
@@ -502,6 +518,7 @@ function read(image, fine = false) {
         const y = Math.round(y0 + d);
         if (y < 0 || y >= h) continue;
         // La portée est surtout blanche : un premier regard évite presque tous les calculs.
+        if (!fine && !(at(bin, x - 8, y) || at(bin, x - 9, y + 1) || at(bin, x - 8, y + 2)) && !(at(bin, x + 8, y) || at(bin, x + 9, y - 1) || at(bin, x + 8, y - 2))) continue;
         if (fine && share(bin, cheekL, x, y) + share(bin, cheekR, x, y) <= 1) continue;
         const f = share(bin, full, x, y);
         if (fine) {
@@ -515,9 +532,12 @@ function read(image, fine = false) {
         if (f > .88) { cand.push({ x, y, s, v: f + .5 - Math.abs(d) * .004, kind: 'black' }); continue; }
         // Blanche au trou presque bouché : tout le tour est plein, il ne manque qu'un peu d'encre au milieu.
         if (f > .8 && share(bin, rim, x, y) > .92) { cand.push({ x, y, s, v: f + .3 - Math.abs(d) * .004, kind: 'half' }); continue; }
-        if (share(clean, hole, x, y) < .25) {
+        // Au-dessus ou en dessous de la portée, la petite ligne de la note peut traverser son trou.
+        const crossed = s % 2 === 0 && (s >= 10 || s <= -2);
+        if (share(clean, hole, x, y) < (crossed ? .6 : .25)) {
           const r = share(bin, ring, x, y);
-          if (r > .8) cand.push({ x, y, s, v: r - Math.abs(d) * .004, kind: 'half' });
+          // Un vrai trou est fermé à gauche et à droite ; l'espace entre deux barres de croches, non.
+          if (r > .8 && share(clean, cheekL, x, y) > .35 && share(clean, cheekR, x, y) > .35) cand.push({ x, y, s, v: r - Math.abs(d) * .004, kind: broad(x, y) ? 'whole' : 'half' });
         }
       }
     }
@@ -529,9 +549,9 @@ function read(image, fine = false) {
       let l = c.x, r = c.x;
       const white = x => !at(clean, x, c.y) && !at(clean, x, c.y - 1) && !at(clean, x, c.y + 1);
       if (c.kind === 'black') { while (l > 0 && !white(l)) l--; while (r < w && !white(r)) r++; if (r - l > SP * 2.3) continue; }
-      if (fine && barred(c.x, c.y)) continue;
-      const found = stem(c.x, c.y);
-      if (!found) continue;
+      if ((fine || c.kind === 'half') && barred(c.x, c.y)) continue;
+      const found = c.kind === 'whole' ? null : stem(c.x, c.y);
+      if (!found && c.kind !== 'whole') continue;
       c.stem = found;
       // Un creux entre une hampe et son crochet n'est pas une blanche.
       if (!fine && c.kind === 'half' && notes.some(n => n.kind === 'black' && Math.abs(n.x - c.x) < SP * 1.4 && Math.abs(n.y - c.y) < SP * 4)) continue;
@@ -555,6 +575,9 @@ function read(image, fine = false) {
       const outside = s < -1.5 || s > 9.5, open = d => share(clean, hole, x, y + d) < .35;
       if (!outside && (cw > SP * 2.2 || !open(0))) continue;
       if (outside && !open(0) && !(open(-3) && open(3))) continue;
+      // Fermée en haut et en bas : deux liaisons qui se suivent ne font pas une ronde.
+      const shut = (a, b) => { for (let v = a; v <= b; v++) if (at(clean, x, v) || at(clean, x - 2, v) || at(clean, x + 2, v)) return true; return false; };
+      if ((s < -.5 || s > 8.5) && !(shut(c.y0, y - SP * .2 | 0) && shut(Math.ceil(y + SP * .2), c.y1))) continue;
       if (!notes.some(n => Math.abs(n.x - x) < SP * 1.2)) notes.push({ x, y, s: Math.round(s), kind: 'whole' });
     }
     // Ronde entre deux lignes : effacer les lignes la coupe en deux joues, qu'on cherche alors ensemble.
@@ -569,6 +592,7 @@ function read(image, fine = false) {
     }
     // Hors de la portée, une vraie note repose sur des lignes supplémentaires.
     const real = notes.filter(n => {
+      if (elsewhere(st, n.x, n.y)) return false;
       const ledger = k => { const y = Math.round(st.y(n.x) - k * st.sp / 2); for (let d = -3; d <= 3; d++) { let c = 0; for (const o of [-.85, -.78, .78, .85]) c += at(lines, Math.round(n.x + o * SP), y + d); if (c >= 2 && (!fine || at(lines, n.x, y + d))) return true; } return false; };
       // Un bout de barre au bout de la hampe d'une autre note.
       if (fine && n.kind === 'half' && notes.some(m => m.kind === 'black' && Math.abs(m.stem.x - n.x) < SP && Math.abs(m.stem.tip - n.y) < SP)) return false;
@@ -588,6 +612,12 @@ function read(image, fine = false) {
       }
       if (best) { n.acc = best.a.sign; taken.add(best.c.id); }
     }
+    // Un point collé à une liaison ou à une petite ligne : un disque plein, presque seul.
+    const dotted = n => {
+      const wide = n.kind === 'whole' ? 2.1 : 1.8;
+      for (let x = Math.round(n.x + SP * 1.05); x < n.x + SP * wide; x++) for (let y = Math.round(n.y - SP * .7); y <= n.y + SP * .2; y++) if (share(clean, spot, x, y) === 1 && share(clean, halo, x, y) < .3) return true;
+      return false;
+    };
     const dotSize = SP * (fine ? .7 : .62);
     /* Durées : forme de la tête, crochets ou barres, point. En divisions d'une noire (24). */
     // Dans un accord, les crochets se cherchent au-delà de la dernière tête avant le bout de la hampe.
@@ -598,7 +628,7 @@ function read(image, fine = false) {
         if (!c) return false;
         const cw = c.x1 - c.x0 + 1, ch = c.y1 - c.y0 + 1, cx = (c.x0 + c.x1) / 2 - n.x, cy = (c.y0 + c.y1) / 2 - n.y;
         return cw >= SP * .2 && cw <= dotSize && ch >= SP * .2 && ch <= dotSize && c.n > cw * ch * .55 && cx > SP * .8 && cx < SP * (n.kind === 'whole' ? 2.1 : 1.8) && cy > -SP * .8 && cy < SP * .45;
-      });
+      }) || !fine && dotted(n);  // trop petite, une note d'agrément ressemble à un point
       n.ticks = base * (dot && base > 3 ? 1.5 : 1);
     }
     // Notes barrées ensemble : un trait épais relie leurs hampes.
@@ -626,11 +656,10 @@ function read(image, fine = false) {
       if (Math.abs(step(c.x0, a.y) - want) > 1.1) { if (key) break; else continue; }
       key += a.sign; prev = c; taken.add(c.id);
     }
-    if (!st.later) keyVotes[clef].push(key);
 
     // Barres de mesure : un trait fin d'une ligne extrême à l'autre, sans tête à côté.
     const bars = [];
-    for (let x = Math.round(Math.max(start, firstX)); x < st.x1 - SP; x++) {
+    for (let x = Math.round(Math.max(start, Math.min(firstX, ...[...silent.keys()].filter(c => !taken.has(c.id)).map(c => c.x1)))); x < st.x1 - SP; x++) {
       const lo = Math.round(st.y(x)), hi = Math.round(st.y(x) - 4 * st.sp);
       let n = 0; for (let y = hi; y <= lo; y++) n += at(lines, x, y) || at(lines, x + 1, y) ? 1 : 0;
       if (n < (lo - hi) * .95 || real.some(m => Math.abs(m.x - x) < SP * .95)) continue;
@@ -653,17 +682,63 @@ function read(image, fine = false) {
       if (r.ticks === 96 && ![...real, ...rests].some(n => n !== r && n.x > begin && n.x < end)) r.whole = true;
     }
     return {
-      clef, x0: st.x0, x1: st.x1, sp: st.sp, y: st.y, bars, rests,
+      clef, lower: !!st.lower, key: st.later ? null : key, x0: st.x0, x1: st.x1, sp: st.sp, y: st.y, bars, rests,
       notes: real.filter(n => !bars.some(b => b < n.x && n.x > st.x1 - SP * 3 && n.x - b < SP * 2)).map(n => ({ x: n.x, step: n.s, acc: n.acc, kind: n.kind, ticks: n.ticks, joined: n.joined }))
     };
   });
-  const count = new Map();
-  for (const k of keyVotes.sol.length ? keyVotes.sol : keyVotes.fa) count.set(k, (count.get(k) || 0) + 1);
-  const sharps = [...count].sort((a, b) => b[1] - a[1])[0]?.[0] ?? 0;
+  const sharps = settleKeys(out);
   for (const s of out) melodyOnly(s);
-  const kept = out.filter(s => s.notes.length), voices = kept.some(s => s.clef === 'sol') ? kept.filter(s => s.clef === 'sol') : kept, meter = guessMeter(voices);
+  const kept = out.filter(s => s.notes.length), top = kept.filter(s => s.clef === 'sol' && !s.lower), voices = top.length ? top : kept, meter = guessMeter(voices);
   settle(kept, meter);
   return { image: img, staves: kept, sharps, meter, space };
+}
+
+const common = list => { const n = new Map(); for (const k of list) n.set(k, (n.get(k) || 0) + 1); return [...n].sort((a, b) => b[1] - a[1])[0]?.[0] ?? 0; };
+
+/** Ce que l'armure fait à un degré : 1, 0 ou -1. */
+function keyAlter(step, sharps, clef) {
+  const letter = (((step + 2 - (clef === 'fa' ? 12 : 0)) % 7) + 7) % 7;
+  return sharps > 0 ? +[3, 0, 4, 1, 5, 2, 6].slice(0, sharps).includes(letter) : -[6, 2, 5, 1, 4, 0, 3].slice(0, -sharps).includes(letter) || 0;
+}
+
+/** Écrit une portée avec une autre armure : la différence passe en altérations sur les notes. */
+export function rekey(s, from, to) {
+  if (from !== to) for (const b of barsOf(s)) {
+    const held = new Set();
+    for (const n of b.notes) {
+      if (n.acc == null && !held.has(n.step) && keyAlter(n.step, from, s.clef) !== keyAlter(n.step, to, s.clef)) n.acc = keyAlter(n.step, from, s.clef);
+      if (n.acc != null) held.add(n.step);
+    }
+  }
+}
+
+/** Une seule armure pour la page, la plus fréquente : là où elle change, les notes gardent leur hauteur grâce à `rekey`. */
+function settleKeys(staves) {
+  const systems = [];
+  for (const s of staves) if (s.lower && systems.length || s.key === null) systems.at(-1)?.push(s); else systems.push([s]);
+  const read = systems.map(g => g.filter(s => s.key !== null).map(s => s.key));
+  const treble = staves.filter(s => s.key !== null && s.clef === 'sol'), usual = common((treble.length ? treble : staves).map(s => s.key).filter(k => k !== null));
+  // Une armure différente ne compte que si deux portées la confirment : une clé mal lue ne doit pas changer la ligne.
+  const sure = read.map((keys, i) => { const k = common(keys); return keys.filter(v => v === k).length > 1 || k === common(read[i - 1] ?? []) || k === common(read[i + 1] ?? []) ? k : usual; });
+  systems.forEach((g, i) => { for (const s of g) { rekey(s, sure[i], usual); delete s.key; } });
+  return usual;
+}
+
+/**
+ * Plusieurs pages lues, chacune comme le rend `omr-worker.js` (`ys` : la ligne du bas tous les huit pixels), en une seule :
+ * les images l'une sous l'autre, les portées à la suite, une seule armure et une seule mesure, celles de la plupart des portées.
+ */
+export function joinPages(pages) {
+  if (pages.length === 1) return pages[0];
+  const w = Math.max(1, ...pages.map(p => p.image.w)), h = pages.reduce((t, p) => t + p.image.h, 0), data = new Uint8Array(w * h).fill(255);
+  const each = name => common(pages.flatMap(p => p.staves.map(() => p[name]))), sharps = each('sharps'), meter = each('meter') || '4/4', staves = [];
+  let top = 0;
+  for (const { image, staves: list, sharps: own } of pages) {
+    for (let y = 0; y < image.h; y++) data.set(image.data.subarray(y * image.w, (y + 1) * image.w), (top + y) * w);
+    for (const s of list) { rekey(s, own, sharps); staves.push({ ...s, ys: s.ys.map(y => y + top) }); }
+    top += image.h;
+  }
+  return { image: { data, w, h }, staves, sharps, meter };
 }
 
 /** L'harmonica joue une note à la fois : d'un accord, ou de deux voix sur la même portée, il reste la note du haut. */
@@ -672,7 +747,7 @@ function melodyOnly(s) {
   for (const b of barsOf(s)) for (const long of b.notes) if (long.kind === 'whole') {
     const rest = b.notes.filter(n => n !== long);
     // Une ronde remplit sa mesure : ce qui s'y joue en même temps est une autre voix.
-    if (!rest.length || b.ticks - long.ticks < 72) continue;
+    if (!rest.length || b.ticks - long.ticks < 72 || rest.some(n => n.x < long.x - SP * 1.5)) continue;
     const drop = rest.every(n => n.step < long.step) ? new Set([...rest, ...b.rests]) : new Set([long]);
     s.notes = s.notes.filter(n => !drop.has(n)); s.rests = s.rests.filter(n => !drop.has(n));
     break;

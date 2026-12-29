@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { barTicks, beamGroups, cutBars, fifthsOf, figureName, figuresOf, QUARTER } from '../js/figures.js';
-import { readSheet, wrongBars } from '../js/omr.js';
+import { joinPages, readSheet, wrongBars } from '../js/omr.js';
 import { draw } from './partition-dessinee.mjs';
 
 const list = text => { // « 1 1/2 | 2 / 1 » : durées en noires, barres, fins de ligne, « [ » pour une nouvelle partie
@@ -93,6 +93,19 @@ test('une portée qui passe de la clé de fa à la clé de sol se lit en deux mo
 test('trois doubles croches de trop : un triolet', () => {
   const r = readSheet(draw([[5, 5, 5, 5, '|', { beam: [5, 6, 7], two: true }, { beam: [5, 5] }, 5, 5, '|', 5, 5, 5, 5]]).image);
   assert.deepEqual(r.staves[0].notes.slice(4, 9).map(n => n.ticks), [6, 6, 6, 12, 12]);
+});
+
+test('plusieurs pages se suivent, avec une seule armure', () => {
+  const page = (lines, sharps) => {
+    const { image, staves, meter } = readSheet(draw(lines).image);
+    return { image, sharps, meter, staves: staves.map(({ y, ...s }) => ({ ...s, ys: Array.from({ length: Math.ceil(image.w / 8) + 1 }, (_, i) => y(i * 8)) })) };
+  };
+  const one = page([[5, 5, 5, 6], [7, 7, 7, 7]], 1), two = page([[8, 8, 5, 8]], 0), low = two.staves[0].ys[20], both = joinPages([one, two]);
+  assert.equal(joinPages([two]), two);
+  assert.deepEqual([both.sharps, both.staves.length, both.image.h, both.image.data.length], [1, 3, one.image.h + two.image.h, both.image.w * both.image.h]);
+  assert.equal(both.staves[2].ys[20], low + one.image.h);
+  // Le fa naturel de la deuxième page le reste : l'armure commune a un fa dièse.
+  assert.deepEqual(both.staves[2].notes.map(n => [n.step, n.acc]), [[8, 0], [8, null], [5, null], [8, null]]);
 });
 
 test('une page blanche ne donne aucune note', () => {

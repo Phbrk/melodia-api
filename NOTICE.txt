@@ -15,3 +15,7 @@ Ce qui vient d'ailleurs
 Sous licence SIL Open Font License 1.1 :
 - les signes de musique de js/glyphs.js, tirés de la police Bravura, © Steinberg : fonts/LICENSE-bravura.txt ;
 - les polices Orbitron et Rajdhani : fonts/LICENSE-orbitron.txt et fonts/LICENSE-rajdhani.txt.
+
+Sous licence Apache 2.0 :
+- pdf.js, © Mozilla Foundation, dans js/pdf (fichiers d'origine, version 6.5.438 « legacy ») : js/pdf/LICENSE.
+  Ses décodeurs d'images jbig2.wasm et openjpeg.wasm ont leurs propres licences, dans js/pdf/LICENSE_*.
