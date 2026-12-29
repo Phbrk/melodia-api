@@ -50,6 +50,19 @@ test('un fichier devient une partition, sans rien envoyer ailleurs', async () =>
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false);
 });
 
+test('le nom se lit Melodia, et M3lod!a seulement pendant le glitch', async () => {
+  assert.ok(await page.getByRole('heading', { level: 1, name: 'Melodia' }).isVisible());
+  const seen = at => page.evaluate(at => {
+    const parts = ['.logo-plain', '.logo-glitch'].map(s => document.querySelector(s));
+    for (const a of parts.flatMap(p => p.getAnimations())) { a.pause(); a.currentTime = at; }
+    return parts.map(p => getComputedStyle(p).opacity);
+  }, at);
+  assert.deepEqual(await seen(10000), ['1', '0']);
+  assert.deepEqual(await seen(2900), ['0', '1']);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  assert.deepEqual(await page.evaluate(() => [document.querySelector('.logo-plain').getAnimations().length, getComputedStyle(document.querySelector('.logo-glitch')).opacity]), [0, '0']);
+});
+
 test('le micro donne aussi une partition', async () => {
   await page.click('#ecouter');
   await page.waitForFunction(() => /depuis 7 s/.test(document.querySelector('#etat').textContent));

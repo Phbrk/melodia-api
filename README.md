@@ -5,7 +5,7 @@ Le résultat sort en portée, en MIDI, en MusicXML, en texte ABC ou en tablature
 Il existe aussi en version piano, à deux mains, et les autres pistes entendues restent à côté pour corriger la mélodie.
 
 Pas d'IA et pas de serveur : c'est du calcul classique, en JavaScript, qui tourne dans le navigateur du téléphone.
-L'outil entier pèse 49 ko compressé, plus 37 ko de polices, sans dépendance, et le son ne quitte pas l'appareil.
+L'outil entier pèse 51 ko compressé, plus 37 ko de polices, sans dépendance, et le son ne quitte pas l'appareil.
 
 ## Essayer
 
@@ -168,3 +168,5 @@ Ils servent à régler et à mesurer, et ne sont pas dans le dépôt. Les deux s
 
 Signes de musique (`js/glyphs.js`) : police Bravura, © Steinberg, [SIL Open Font License 1.1](LICENSE-bravura.txt).
 Polices Orbitron et Rajdhani (`fonts/`) : SIL Open Font License 1.1, textes à côté des fichiers. Le thème est le Cyberpunk de Harpsistant.
+
+Le nom animé de l'en-tête vient de `.github/logo-melodia.js` (dépôt Phbrk/assets), aplati en deux tracés dans `index.html` ; le glitch est dans `css/page.css`.
