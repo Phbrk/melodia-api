@@ -66,6 +66,29 @@ Les corrections rendent un nouveau morceau sans toucher à l'ancien : pour annul
 | `play(song, { chords, from, onEnd, onNote })` | joue la mélodie et ses accords, d'un son de piano électrique calculé sur place (`voice.js`), et rend une fonction qui l'arrête. `from` : l'instant où commencer. `onEnd` reçoit l'instant de l'arrêt, à redonner à `from` pour reprendre, ou `null` à la fin du morceau. `onNote` reçoit le rang de la note entendue, ou `null` |
 | `sound(midi)` | fait entendre une note, brièvement |
 
+### `js/sheet.js` : une partition avec autre chose sous les notes
+
+`showSheet(box, { notes, meter, tempo, marks, scale })` dessine une portée sur toute la largeur d'un élément, et pose sous chaque note l'élément fourni : un trou d'harmonica, un doigté, des paroles. Harpsistant s'en sert pour ses tablatures.
+
+```js
+import { showSheet } from 'https://melodia.phbrk.fr/js/sheet.js';
+const sheet = showSheet(document.querySelector('#partition'), {
+  meter: '3/4', tempo: 100,                           // tempo en noires par minute
+  notes: [{ pitches: [67], ticks: 24, el }, { pitches: [], ticks: 12 }, …],   // 24 par noire ; sans hauteur, un silence
+});
+```
+
+- `bar: true` : une barre de mesure est écrite devant la note. Sans aucune barre, elles se placent d'après `meter`. `title` : un élément à montrer devant une nouvelle partie.
+- `marks: true` colore les mesures dont les durées ne tombent pas juste ; `sheet.wrong` les compte.
+- `sheet.setPitches(liste)` transpose sans recréer les éléments, `sheet.setScale(1.2)` change la taille, `sheet.close()` cesse de suivre la largeur.
+- Couleurs : variables CSS `--m-ink`, `--m-line` et `--m-wrong`. Une colonne a la classe `m-column` et porte `data-index`, le rang de sa note.
+- `figureIcon(figure)` dessine une figure seule, pour un bouton. `js/figures.js` donne `FIGURES`, `figureName`, `cutBars` et le reste du calcul, sans navigateur.
+
+### `js/sheet-photo.js` : lire une partition en photo
+
+`readSheetPhoto(file)` rend une promesse de `{ image, staves, sharps, meter }` pour une partition imprimée : notes, altérations, barres, durées et silences, portée par portée (détail en tête de `readSheet`, dans `js/omr.js`). `wrongBars(staves, meter)`, dans `js/omr.js`, donne les mesures à relire. C'est du calcul classique, sans IA, sur l'appareil.
+Les liaisons, les notes d'agrément et les doubles points ne sont pas lus. Une partition manuscrite ne se lit pas.
+
 ### Un morceau
 
 ```js
@@ -100,6 +123,7 @@ Une « voix du dessus » a existé. Elle a été retirée : sur de vraies guitar
 4. `harmony.js` : accords majeurs, mineurs et de septième, temps par temps, puis tonalité.
 5. `ideal.js` : une note reste si elle est nette, dans l'harmonie, sans saut isolé, et pas trop brève.
 6. `quantize.js`, `score.js`, `staff.js`, `harp.js` : la partition. `edit.js` : les corrections.
+7. `figures.js`, `sheet.js` : la partition avec un élément sous chaque note. `omr.js` : la lecture d'une photo (portées, têtes de notes, crochets, silences).
 
 C'est une écriture originale, à partir de principes publiés. Elle ne contient pas de code de l'extension MELODIA de l'université Pompeu Fabra, un autre outil du même nom.
 

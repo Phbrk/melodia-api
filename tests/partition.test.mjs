@@ -1,0 +1,78 @@
+// Les durées écrites et la lecture d'une partition.
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { barTicks, beamGroups, cutBars, fifthsOf, figureName, figuresOf, QUARTER } from '../js/figures.js';
+import { readSheet, wrongBars } from '../js/omr.js';
+import { draw } from './partition-dessinee.mjs';
+
+const list = text => { // « 1 1/2 | 2 / 1 » : durées en noires, barres, fins de ligne, « [ » pour une nouvelle partie
+  const out = [], next = {};
+  for (const w of text.split(' ')) {
+    if (w === '|') next.bar = true; else if (w === '/') next.line = true; else if (w === '[') next.title = true;
+    else { const [a, b = 1] = w.split('_').map(Number); out.push({ ticks: a * QUARTER / b, ...next }); for (const k in next) delete next[k]; }
+  }
+  return out;
+};
+const show = bars => bars.map(b => b.items.map(i => `${i.index}:${i.figure.ticks}${i.tied ? '-' : ''}`).join(' ') + (b.wrong ? ' !' : '')).join(' | ');
+
+test('une durée se découpe en figures connues', () => {
+  assert.deepEqual(figuresOf(60).map(f => f.ticks), [48, 12]);
+  assert.deepEqual(figuresOf(8).map(f => figureName(f)), ['croche en triolet']);
+  assert.equal(figureName(figuresOf(36)[0], 'en'), 'quarter, dotted');
+  assert.deepEqual([barTicks('3/4'), barTicks('6/8'), barTicks('2/2')], [72, 72, 96]);
+});
+
+test('sans barre écrite, les mesures tombent d’elles-mêmes et une note trop longue est liée', () => {
+  assert.equal(show(cutBars(list('1 1 1 2 1'), '4/4')), '0:24 1:24 2:24 3:24- | 3:24 4:24');
+});
+
+test('une levée, une phrase qui passe à la ligne et une mesure fausse', () => {
+  const bars = cutBars(list('1 | 1 1 1 | 1 1 / 1 | 1 1 | 3'), '3/4');
+  assert.equal(show(bars), '0:24 | 1:24 2:24 3:24 | 4:24 5:24 6:24 | 7:24 8:24 ! | 9:72');
+  assert.equal(bars[0].at, 48);
+  assert.equal(show(cutBars(list('1 | 1 1 1 / 1 1 1 | 3'), '3/4')), '0:24 | 1:24 2:24 3:24 | 4:24 5:24 6:24 | 7:72');
+});
+
+test('une note qui déborde sur la mesure d’après s’y prolonge, une nouvelle partie ferme la sienne', () => {
+  assert.equal(show(cutBars(list('1 3 | 2 | 3'), '3/4')), '0:24 1:48- | 1:24 2:48 | 3:72');
+  assert.equal(show(cutBars(list('1 1 [ 1 1 1'), '3/4')), '0:24 1:24 | 2:24 3:24 4:24');
+});
+
+test('croches reliées par temps, armure la plus simple', () => {
+  const [bar] = cutBars(list('1_2 1_2 1 1_2 1_2 1_2 1_2'), '4/4');
+  assert.deepEqual(beamGroups(bar.items, 0, '4/4').map(g => g.items.length), [2, 1, 2, 2]);
+  const [six] = cutBars(list('1_2 1_2 1_2 1_2 1_2 1_2'), '6/8');
+  assert.deepEqual(beamGroups(six.items, 0, '6/8').map(g => g.items.length), [3, 3]);
+  assert.deepEqual([fifthsOf([60, 64, 67]), fifthsOf([67, 71, 74, 66]), fifthsOf([65, 70, 63])], [0, 1, -2]);
+});
+
+const TUNE = [[2, '|', 5, 5, 5, 6, '|', 7, 7, 7, '_', '_', 7], [6, 7, 8, '|', 4, 6, 5, '_', '_', 2], [5, 5, 5, 6, '|', 7, 7, 7, '_', '_', 7], [6, 7, 8, '|', 4, 6, 5]];
+for (const [name, how] of [['bien à plat', {}], ['un peu penchée', { tilt: .015 }], ['mal éclairée', { shade: .4 }]]) {
+  test(`partition dessinée, ${name}`, () => {
+    const { image, at } = draw(TUNE, how), r = readSheet(image);
+    assert.deepEqual(r.staves.map(s => s.notes.map(n => n.step)), at);
+    assert.ok(r.staves.every(s => s.notes.every(n => n.ticks === 24)));
+    assert.equal(r.sharps, 0);
+  });
+}
+
+for (const [name, how] of [['bien à plat', {}], ['un peu penchée', { tilt: .015 }]]) {
+  test(`durées et silences, ${name}`, () => {
+    const { image } = draw([[{ beam: [5, 6] }, 7, { s: 7, kind: 'half' }, '|', { s: 5, dot: true }, { beam: [6, 6, 6, 6, 6], two: false }], [{ rest: 'half' }, { beam: [7, 7, 7, 7], two: true }, 5]], how), { staves } = readSheet(image);
+    assert.deepEqual(staves.flatMap(s => s.notes).map(n => n.ticks), [12, 12, 24, 48, 36, 12, 12, 12, 12, 12, 6, 6, 6, 6, 24]);
+    assert.deepEqual(staves.flatMap(s => s.rests).map(r => r.ticks), [48]);
+  });
+}
+
+test('mesure devinée, pause d’une mesure entière et triolet', () => {
+  const three = [5, 5, 5], r = readSheet(draw([[...three, '|', ...three, '|', { beam: [5, 6, 7] }, 5, 5], [...three, '|', { rest: 'whole' }, '|', ...three]]).image);
+  assert.equal(r.meter, '3/4');
+  assert.deepEqual(r.staves[0].notes.slice(6).map(n => n.ticks), [8, 8, 8, 24, 24]);
+  assert.deepEqual(r.staves[1].rests.map(x => x.ticks), [72]);
+  assert.deepEqual(wrongBars(r.staves, r.meter), []);
+  assert.equal(wrongBars(r.staves, '4/4').length, 4);
+});
+
+test('une page blanche ne donne aucune note', () => {
+  assert.equal(readSheet({ data: new Uint8Array(800 * 600).fill(235), w: 800, h: 600 }).staves.length, 0);
+});
