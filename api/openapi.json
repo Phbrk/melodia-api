@@ -1,0 +1,582 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "API de Melodia",
+    "version": "1",
+    "description": "Envoie un morceau, reçois sa mélodie : notes, accords, tonalité, mesures et tempo. Rien n’est gardé : le son est oublié dès la réponse."
+  },
+  "paths": {
+    "/": {
+      "get": {
+        "summary": "Ce que sait faire ce serveur : version, formats, limites",
+        "responses": {
+          "200": {
+            "description": "Informations",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/openapi.json": {
+      "get": {
+        "summary": "Cette description",
+        "responses": {
+          "200": {
+            "description": "OpenAPI 3.1",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/melody": {
+      "post": {
+        "summary": "D’un son à sa mélodie",
+        "parameters": [
+          {
+            "name": "title",
+            "in": "query",
+            "description": "Titre du morceau",
+            "schema": {
+              "type": "string",
+              "maxLength": 200
+            }
+          },
+          {
+            "name": "format",
+            "in": "query",
+            "description": "Ce que rend l’API. `tab` : tablature d’harmonica à importer dans Harpsistant.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "json",
+                "tab",
+                "abc",
+                "midi",
+                "musicxml",
+                "svg"
+              ],
+              "default": "json"
+            }
+          },
+          {
+            "name": "harp",
+            "in": "query",
+            "description": "Pour `tab` : la tonalité de l’harmonica, quitte à transposer. Sans elle, l’harmonica le plus confortable.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "G",
+                "Ab",
+                "A",
+                "Bb",
+                "B",
+                "C",
+                "Db",
+                "D",
+                "Eb",
+                "E",
+                "F",
+                "F#"
+              ]
+            }
+          },
+          {
+            "name": "view",
+            "in": "query",
+            "description": "Pour `midi`, `musicxml` et `svg` : la mélodie, une version piano à deux mains, ou toutes les pistes.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "melody",
+                "piano",
+                "tracks"
+              ],
+              "default": "melody"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "description": "Le fichier audio lui-même, sans formulaire autour.",
+          "content": {
+            "audio/*": {
+              "schema": {
+                "type": "string",
+                "format": "binary"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Le résultat, dans le format demandé.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Song"
+                }
+              },
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "text/vnd.abc": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "audio/midi": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "application/vnd.recordare.musicxml+xml": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "image/svg+xml": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Paramètre inconnu (`bad_parameter`) ou demande vide (`empty`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Site non autorisé (`origin`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Fichier trop lourd (`too_big`) ou trop long (`too_long`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Son illisible (`unreadable`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Aucune mélodie entendue (`no_melody`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Serveur occupé (`busy`, voir `Retry-After`) ou analyse trop longue (`too_slow`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/export": {
+      "post": {
+        "summary": "D’un morceau déjà analysé à un autre format, sans renvoyer le son",
+        "parameters": [
+          {
+            "name": "format",
+            "in": "query",
+            "description": "Ce que rend l’API. `tab` : tablature d’harmonica à importer dans Harpsistant.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "json",
+                "tab",
+                "abc",
+                "midi",
+                "musicxml",
+                "svg"
+              ],
+              "default": "json"
+            }
+          },
+          {
+            "name": "harp",
+            "in": "query",
+            "description": "Pour `tab` : la tonalité de l’harmonica, quitte à transposer. Sans elle, l’harmonica le plus confortable.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "G",
+                "Ab",
+                "A",
+                "Bb",
+                "B",
+                "C",
+                "Db",
+                "D",
+                "Eb",
+                "E",
+                "F",
+                "F#"
+              ]
+            }
+          },
+          {
+            "name": "view",
+            "in": "query",
+            "description": "Pour `midi`, `musicxml` et `svg` : la mélodie, une version piano à deux mains, ou toutes les pistes.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "melody",
+                "piano",
+                "tracks"
+              ],
+              "default": "melody"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Song"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Le résultat, dans le format demandé.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Song"
+                }
+              },
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "text/vnd.abc": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "audio/midi": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "application/vnd.recordare.musicxml+xml": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "image/svg+xml": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Paramètre inconnu (`bad_parameter`) ou demande vide (`empty`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Site non autorisé (`origin`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Morceau trop lourd (`too_big`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Morceau illisible (`bad_song`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "Note": {
+        "type": "object",
+        "required": [
+          "midi",
+          "at",
+          "ticks"
+        ],
+        "properties": {
+          "midi": {
+            "type": "integer",
+            "description": "Hauteur, 60 = do central",
+            "minimum": 0,
+            "maximum": 127
+          },
+          "at": {
+            "type": "integer",
+            "description": "Place écrite, en douzièmes de temps"
+          },
+          "ticks": {
+            "type": "integer",
+            "description": "Durée écrite, en douzièmes de temps"
+          },
+          "start": {
+            "type": "number",
+            "description": "Début entendu, en secondes"
+          },
+          "end": {
+            "type": "number",
+            "description": "Fin, en secondes"
+          },
+          "sure": {
+            "type": "number",
+            "description": "Netteté, de 0 à 1"
+          },
+          "volume": {
+            "type": "number",
+            "description": "Force relative"
+          },
+          "muted": {
+            "type": "boolean",
+            "description": "Note muette : absente des exports"
+          }
+        }
+      },
+      "Song": {
+        "type": "object",
+        "required": [
+          "tempo",
+          "size",
+          "parts",
+          "first",
+          "key",
+          "notes"
+        ],
+        "properties": {
+          "title": {
+            "type": "string"
+          },
+          "duration": {
+            "type": "number",
+            "description": "Secondes"
+          },
+          "tempo": {
+            "type": "number",
+            "description": "Temps par minute"
+          },
+          "steady": {
+            "type": "boolean",
+            "description": "false : pas de pulsation nette, rythme approximatif"
+          },
+          "size": {
+            "type": "integer",
+            "description": "Temps par mesure"
+          },
+          "parts": {
+            "type": "integer",
+            "description": "Le temps se divise en 4 ou en 3",
+            "enum": [
+              3,
+              4
+            ]
+          },
+          "first": {
+            "type": "integer",
+            "description": "Rang, dans beats, du premier « un »"
+          },
+          "key": {
+            "type": "object",
+            "required": [
+              "tonic",
+              "fifths"
+            ],
+            "properties": {
+              "tonic": {
+                "type": "integer",
+                "description": "0 = do, 7 = sol",
+                "minimum": 0,
+                "maximum": 11
+              },
+              "minor": {
+                "type": "boolean"
+              },
+              "fifths": {
+                "type": "integer",
+                "description": "Armure : dièses, ou bémols si négatif",
+                "minimum": -7,
+                "maximum": 7
+              }
+            }
+          },
+          "tuning": {
+            "type": "number",
+            "description": "Écart avec le la 440, en centièmes de demi-ton"
+          },
+          "beats": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            },
+            "description": "Instant de chaque temps, en secondes"
+          },
+          "notes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Note"
+            },
+            "description": "La mélodie"
+          },
+          "chords": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "root",
+                "quality",
+                "beat",
+                "beats"
+              ],
+              "properties": {
+                "root": {
+                  "type": "integer",
+                  "description": "0 = do"
+                },
+                "quality": {
+                  "type": "string",
+                  "enum": [
+                    "",
+                    "m",
+                    "7"
+                  ]
+                },
+                "beat": {
+                  "type": "integer",
+                  "description": "Rang du temps où il commence"
+                },
+                "beats": {
+                  "type": "integer",
+                  "description": "Durée, en temps"
+                }
+              }
+            },
+            "description": "Les accords"
+          },
+          "tracks": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "enum": [
+                    "detail",
+                    "low",
+                    "bass"
+                  ]
+                },
+                "notes": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Note"
+                  },
+                  "description": "Ses notes"
+                }
+              }
+            },
+            "description": "Les autres pistes, pour corriger"
+          }
+        }
+      },
+      "Error": {
+        "type": "object",
+        "properties": {
+          "error": {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "description": "Pour l’appli : ne change pas"
+              },
+              "message": {
+                "type": "string",
+                "description": "Pour la personne, en français"
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

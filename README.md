@@ -35,6 +35,8 @@ if (song) document.querySelector('#portee').innerHTML = toSvg(song);
 
 Le dossier `js/` peut aussi être copié dans l'appli, ce qui lui permet de marcher hors ligne.
 
+Pour une appli qui n'est pas en JavaScript, ou un appareil trop lent, une [API REST](api/README.md) fait le même calcul sur un serveur. Rien d'autre ici n'en a besoin.
+
 ### `js/melodia.js` : l'analyse et les formats (navigateur ou Node)
 
 | Fonction | Rend |
@@ -148,6 +150,7 @@ Une mélodie noyée dans des instruments de même registre et de même force, co
 
 ```
 npm test                                  # les calculs, sans navigateur ni installation
+npm run api                               # l'API REST, sur http://localhost:8787 (voir api/README.md)
 npm ci && npm run test:page               # la page, dans le Chrome installé (ou celui de la variable CHROMIUM)
 python mesures/morceaux.py dossier        # fabrique les morceaux d'essai (voir l'en-tête du fichier)
 python mesures/enregistrements.py GuitarSet TinySOL dossier   # de vrais enregistrements (idem)

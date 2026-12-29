@@ -6,6 +6,7 @@
   "exports": "./js/melodia.js",
   "scripts": {
     "start": "python3 -m http.server 8080",
+    "api": "node api/serveur.js",
     "test": "node --test tests/*.test.mjs",
     "mesurer": "node mesures/mesurer.mjs",
     "test:page": "node --test tests/page/*.test.mjs"
