@@ -273,17 +273,25 @@ function ellipse(a, b, tilt, from, to) {
 export function readSheet(image) {
   const usual = read(image);
   // Petite image, souvent prise sur le web : les lignes y font moins d'un pixel, donc un gris pâle que le seuil habituel perd.
-  if (usual.staves.length && usual.space >= 7) return usual;
-  const fine = read(image, true);
-  return fine.staves.length > usual.staves.length ? fine : usual;
+  if (usual.staves.length && usual.space >= 12) return usual;
+  // La bonne façon dépend de la taille des têtes, qu'on ne connaît pas quand aucune portée n'est trouvée.
+  const blind = !usual.staves.length, tries = [usual];
+  if (blind || usual.space >= 7) tries.push(read(image, false, true));
+  if (blind || !(usual.space >= 7)) tries.push(read(image, true));
+  // Le plus de portées, puis les mesures qui tombent juste, puis la lecture la plus complète.
+  const wrong = r => wrongBars(r.staves, r.meter).length, heads = r => r.staves.reduce((t, s) => t + s.notes.reduce((n, m) => n + 1 + (m.under?.length ?? 0), 0), 0);
+  return tries.reduce((a, b) => (b.staves.length - a.staves.length || wrong(a) - wrong(b) || heads(b) - heads(a)) > 0 ? b : a);
 }
 
-/** Une lecture. `fine` : agrandit d'abord l'image et cherche les traits fins (lignes, barres) avec un seuil plus bas que les têtes. */
-function read(image, fine = false) {
+/**
+ * Une lecture. `faint` : agrandit d'abord l'image et cherche les traits fins (lignes, barres) avec un seuil plus bas que les têtes.
+ * `fine` : cherche aussi les têtes autrement, quand elles sont trop petites pour garder leur forme.
+ */
+function read(image, fine = false, faint = fine) {
   // Mise à l'échelle et redressement.
   let img = image;
-  const big = Math.max(img.w, img.h), thin = fine ? .13 : .3;
-  if (big > 2600 || fine) img = resize(img, 2600 / big);
+  const big = Math.max(img.w, img.h), thin = faint ? .13 : .3;
+  if (big > 2600 || faint) img = resize(img, 2600 / big);
   let bin = binarize(img, Math.max(12, Math.round(img.w / 60)), 0, thin);
   const angle = skew(bin, img.w, img.h);
   if (Math.abs(angle) > .003) { img = rotate(img, angle); bin = binarize(img, Math.max(12, Math.round(img.w / 60)), 0, thin); }
@@ -293,8 +301,8 @@ function read(image, fine = false) {
   img = resize(img, SP / scale.sp);
   const { w, h } = img;
   bin = binarize(img, SP * 2, 3);
-  const pale = fine ? addFaint(img, binarize(img, SP * 2, 0, .13)) : binarize(img, SP * 2, 0, .13);
-  const lines = fine ? pale : bin;
+  const pale = faint ? addFaint(img, binarize(img, SP * 2, 0, .13)) : binarize(img, SP * 2, 0, .13);
+  const lines = faint ? pale : bin;
   scale = staffScale(lines, w, h);
   if (!scale) return { image: img, staves: [], sharps: 0, meter: '4/4' };
   const thick = Math.min(scale.thick, SP * .3);
@@ -308,7 +316,7 @@ function read(image, fine = false) {
     for (let x = Math.round(st.x0); x < st.x1; x += 4) for (let k = 0; k < 5; k++, all++) ink += bin[Math.round(st.y(x) - k * st.sp) * w + x] || 0;
     return ink > all / 2;
   });
-  const clean = eraseLines(bin, w, h, staves, !fine || inked ? thick : 1);
+  const clean = eraseLines(bin, w, h, staves, !faint || inked ? thick : 1);
   const at = (b, x, y) => x >= 0 && y >= 0 && x < w && y < h ? b[y * w + x] : 0;
   const share = (b, pts, x, y) => { let n = 0; for (const [i, j] of pts) n += at(b, x + i, y + j); return n / pts.length; };
 
@@ -316,6 +324,9 @@ function read(image, fine = false) {
   const rim = ellipse(SP * .62, SP * .44, .35, .62, .95);
   const ring = ellipse(SP * .62, SP * .46, .35, .78, 1.02), hole = ellipse(SP * .62, SP * .46, .62, 0, .34);
 
+  // Le trou penché d'une blanche, au-dessus et en dessous de la ligne qui le traverse.
+  const slit = ellipse(SP * .62, SP * .46, .62, 0, .62).filter(([, y]) => Math.abs(y) > 2);
+  const lightness = (pts, x, y) => { let t = 0; for (const [i, j] of pts) t += img.data[(y + j) * w + x + i] ?? 255; return t / pts.length; };
   const middle = (x, y) => { let t = 0; for (let j = -1; j <= 1; j++) for (let i = -3; i <= 3; i++) t += img.data[Math.min(h - 1, y + j) * w + x + i] ?? 255; return t / 21; };
   const cheek = side => { const pts = []; for (let y = -3; y <= 3; y++) for (let x = Math.round(SP * .5); x <= Math.round(SP * .68); x++) pts.push([x * side, y]); return pts; };
   const spot = ellipse(SP * .19, SP * .19, 0, 0, 1), halo = ellipse(SP * .48, SP * .48, 0, .85, 1.02);
@@ -427,10 +438,29 @@ function read(image, fine = false) {
     parts.push(c);
   }
 
+  /** Contient une tête pleine : des notes empilées, ni une altération, ni un silence, ni un chiffre. */
+  const solid = c => {
+    if (c.solid === undefined) {
+      c.solid = false;
+      if (fine || !faint) return false;                        // ailleurs, un chiffre gras peut en contenir une
+      for (let y = c.y0 + 5; y < c.y1 - 4 && !c.solid; y++) for (let x = c.x0 + 7; x < c.x1 - 6; x++) if (at(label, x, y) === c.id && share(bin, full, x, y) > .97) { c.solid = true; break; }
+    }
+    return c.solid;
+  };
+
+  /** Effacer les lignes peut emporter les deux barres d'un dièse : restent ses deux grands traits debout, qu'on recolle. */
+  const tall = parts.filter(c => faint && c && c.x1 - c.x0 < SP * .45 && c.y1 - c.y0 > SP * 2.1 && c.y1 - c.y0 < SP * 3.4);
+  for (const a of tall) for (const b of tall) {
+    const gap = b.x0 - a.x1, lift = (a.y0 + a.y1 - b.y0 - b.y1) / 2;
+    if (a.gone || b.gone || a === b || gap < SP * .15 || gap > SP * .7 || lift < 0 || lift > SP * .7) continue;
+    Object.assign(a, { x1: b.x1, y0: Math.min(a.y0, b.y0), y1: Math.max(a.y1, b.y1), n: a.n + b.n, sharp: true }); b.gone = true; parts[b.id] = a;
+  }
+
   /** Reconnaît ♯ ♭ ♮ d'après ce qui dépasse en haut et en bas. */
   const accidental = c => {
+    if (c.sharp) return { sign: 1, y: (c.y0 + c.y1) / 2 };
     const cw = c.x1 - c.x0 + 1, ch = c.y1 - c.y0 + 1;
-    if (ch < SP * 1.7 || ch > SP * 3.5 || cw < SP * .45 || cw > SP * 1.6) return null;
+    if (ch < SP * 1.7 || ch > SP * 3.5 || cw < SP * .45 || cw > SP * 1.6 || solid(c)) return null;
     const mid = (c.x0 + c.x1) / 2;
     if (fine) {
       // Les traits debout du dièse ont pu se perdre : restent ses deux barres, moins larges que deux têtes empilées.
@@ -473,7 +503,7 @@ function read(image, fine = false) {
     const cw = (c.x1 - c.x0 + 1) / SP, ch = (c.y1 - c.y0 + 1) / SP, low = st.y((c.x0 + c.x1) / 2), from = (low - c.y1) / st.sp, to = (low - c.y0) / st.sp, fill = c.n / (cw * ch * SP * SP);
     // Pause et demi-pause : un petit rectangle plein, pendu à la quatrième ligne ou posé sur la troisième.
     if (cw > .85 && cw < 1.8 && ch > .3 && ch < .75 && fill > .75) return from > 2.35 && to < 3.3 ? 96 : from > 1.75 && to < 2.75 ? 48 : 0;
-    if (from < -.35 || from > 1.5 || to < 2.35 || to > 4 || cw < .6 || cw > 1.7 || ch < 1.3 || ch > 3.4) return 0;
+    if (from < -.35 || from > 1.5 || to < 2.35 || to > 4 || cw < .6 || cw > 1.7 || ch < 1.3 || ch > 3.4 || solid(c)) return 0;
     const tall = Array.from({ length: c.x1 - c.x0 + 1 }, (_, i) => { let ink = 0; for (let y = c.y0; y <= c.y1; y++) ink += label[y * w + c.x0 + i] === c.id; return ink / (ch * SP); });
     // Un grand trait debout : un bémol. Deux, séparés par du plus clair : un dièse ou un bécarre.
     const first = tall.findIndex(v => v > .6), last = tall.findLastIndex(v => v > .6);
@@ -482,7 +512,7 @@ function read(image, fine = false) {
   };
   /** Chiffrage de la mesure : deux chiffres l'un sur l'autre, de part et d'autre de la ligne du milieu. Rend l'endroit où il finit. */
   const meterEnd = st => {
-    const seen = parts.filter(c => c && c.x0 > st.x0 + SP * 2.5 && c.x1 < st.x0 + SP * 14 && c.x1 - c.x0 > SP * .4 && c.x1 - c.x0 < SP * 2.2).map(c => { const low = st.y(c.x0); return { c, from: (low - c.y1) / st.sp, to: (low - c.y0) / st.sp }; });
+    const seen = parts.filter(c => c && c.x0 > st.x0 + SP * 2.5 && c.x1 < st.x0 + SP * 14 && c.x1 - c.x0 > SP * .4 && c.x1 - c.x0 < SP * 2.2 && !solid(c)).map(c => { const low = st.y(c.x0); return { c, from: (low - c.y1) / st.sp, to: (low - c.y0) / st.sp }; });
     const near = (a, b) => Math.abs(a - b) < .35;
     // Souvent collés l'un à l'autre une fois les lignes effacées.
     const whole = seen.find(({ c, from, to }) => near(from, 0) && near(to, 4) && c.x1 - c.x0 > SP * 1.35 && c.x1 - c.x0 < SP * 1.85 && wideEnds(c));
@@ -538,12 +568,21 @@ function read(image, fine = false) {
         if (share(clean, hole, x, y) < (crossed ? .6 : .25)) {
           const r = share(bin, ring, x, y);
           // Un vrai trou est fermé à gauche et à droite ; l'espace entre deux barres de croches, non.
-          if (r > .8 && share(clean, cheekL, x, y) > .35 && share(clean, cheekR, x, y) > .35) cand.push({ x, y, s, v: r - Math.abs(d) * .004, kind: broad(x, y) ? 'whole' : 'half' });
+          if (r > .8 && share(clean, cheekL, x, y) > .35 && share(clean, cheekR, x, y) > .35) { cand.push({ x, y, s, v: r - Math.abs(d) * .004, kind: broad(x, y) ? 'whole' : 'half' }); continue; }
+        }
+        if (faint) {
+          // Une ligne reste parfois en travers du trou, qui paraît alors plein. Il est pourtant bien plus clair que l'encre.
+          const r = share(bin, ring, x, y);
+          if (r > .88 && share(clean, cheekL, x, y) + share(clean, cheekR, x, y) > .6 && lightness(slit, x, y) > 115) cand.push({ x, y, s, v: r - .05 - Math.abs(d) * .004, kind: broad(x, y) ? 'whole' : 'half' });
         }
       }
     }
     // Sur une petite image, les têtes d'un accord se collent en une seule tache : ses deux bouts passent d'abord, jamais son milieu.
     if (fine) for (const c of cand) if (c.kind === 'black' && [1, -1].every(k => share(bin, full, c.x, Math.round(c.y + k * SP / 2)) > .88)) c.v -= .5;
+    // Entre deux têtes creuses empilées, l'encre se touche : ce n'est pas une troisième note.
+    const hollow = cand.filter(c => c.kind !== 'black' && c.v < 1), beside = (c, k, d) => hollow.some(o => Math.abs(o.x - c.x) <= SP * .3 && Math.abs(o.y - c.y - k * d) <= SP * .2);
+    const piled = c => c.kind !== 'black' && hollow.some(o => o.kind === 'whole' && Math.abs(o.x - c.x) <= SP * .3 && Math.abs(o.y - c.y) > SP * .8 && Math.abs(o.y - c.y) < SP * 2.6);
+    if (faint && !fine) for (const c of cand) if (c.v > 1 && beside(c, 1, SP / 2) && beside(c, -1, SP / 2)) c.v -= 1;
     cand.sort((a, b) => b.v - a.v);
     const notes = [];
     for (const c of cand) {
@@ -552,8 +591,9 @@ function read(image, fine = false) {
       let l = c.x, r = c.x;
       const white = x => !at(clean, x, c.y) && !at(clean, x, c.y - 1) && !at(clean, x, c.y + 1);
       if (c.kind === 'black') { while (l > 0 && !white(l)) l--; while (r < w && !white(r)) r++; if (r - l > SP * 2.3) continue; }
-      if ((fine || c.kind === 'half') && barred(c.x, c.y)) continue;
+      if ((fine || c.kind === 'half') && !(faint && !fine && [1, -1].some(k => beside(c, k, SP))) && barred(c.x, c.y)) continue;
       const found = c.kind === 'whole' ? null : stem(c.x, c.y);
+      if (!found && faint && piled(c)) c.kind = 'whole';
       if (!found && c.kind !== 'whole') continue;
       c.stem = found;
       // Un creux entre deux barres de croches non plus : sa hampe porte déjà une note noire.
@@ -564,8 +604,8 @@ function read(image, fine = false) {
       if (part) {
         // Ni un dièse épaissi par le flou, ni un chiffre de mesure.
         const ph = part.y1 - part.y0;
-        if (accidental(part)) continue;
-        if (part.x1 - part.x0 < SP * 2 && c.x < st.x0 + SP * 16 && Math.abs(part.y1 - st.y(c.x)) < SP * .4 && Math.abs(part.y0 - st.y(c.x) + 4 * st.sp) < SP * .4 && wideEnds(part)) continue;
+        if (accidental(part) && !(faint && piled(c)) && !(found && (found.dir > 0 ? part.y0 - found.tip : found.tip - part.y1) > SP * 1.2)) continue;
+        if (part.x1 - part.x0 < SP * 2 && c.x < st.x0 + SP * 16 && Math.abs(part.y1 - st.y(c.x)) < SP * .4 && Math.abs(part.y0 - st.y(c.x) + 4 * st.sp) < SP * .4 && wideEnds(part) && !solid(part)) continue;
       }
       notes.push(c);
     }
@@ -595,6 +635,8 @@ function read(image, fine = false) {
       for (const [i, j] of [[-1.25, 0], [1.25, 0], [-.6, -.85], [.6, -.85], [-.6, .85], [.6, .85]]) around += at(clean, Math.round(x + i * SP), Math.round(y + j * SP));
       if (!around) notes.push({ x, y, s, kind: 'whole' });
     }
+    // Dans un accord de rondes, une tête mal vue passe pour une blanche.
+    for (const n of notes) if (n.kind === 'half' && notes.some(m => m.kind === 'whole' && Math.abs(m.x - n.x) < SP * .5 && Math.abs(m.y - n.y) < SP * 2.6)) { n.kind = 'whole'; n.stem = null; }
     // Hors de la portée, une vraie note repose sur des lignes supplémentaires.
     const real = notes.filter(n => {
       if (elsewhere(st, n.x, n.y)) return false;
@@ -636,6 +678,12 @@ function read(image, fine = false) {
       }) || !fine && dotted(n);  // trop petite, une note d'agrément ressemble à un point
       n.ticks = base * (dot && base > 3 ? 1.5 : 1);
     }
+    // Les notes d'un accord partagent leur hampe, donc leur durée : la plus souvent lue, et un crochet vu par une seule compte pour toutes.
+    const spans = new Map(real.map(n => {
+      const all = real.filter(m => m === n || m.stem && n.stem && m.stem.dir === n.stem.dir && Math.abs(m.stem.x - n.stem.x) < SP * .3).map(m => m.ticks), short = all.filter(t => t < 24);
+      return [n, common(short.length ? short : all)];
+    }));
+    if (faint) for (const [n, ticks] of spans) if (n.kind !== 'whole') n.ticks = ticks;
     // Notes barrées ensemble : un trait épais relie leurs hampes.
     real.forEach((n, i) => {
       const next = real[i + 1];

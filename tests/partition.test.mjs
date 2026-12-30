@@ -87,6 +87,18 @@ for (const small of [1, .25]) test(`d’un accord, il reste la note du haut${sma
   assert.deepEqual(staff.notes.map(n => n.under ?? null), [[{ step: 6, acc: null }], null, null, null, [{ step: 4, acc: null }], [{ step: 7, acc: null }], null]);
 });
 
+test('capture d’écran aux lignes pâles : toutes les portées, les accords empilés et l’armure', () => {
+  const chords = [{ s: 6, under: [4, 2] }, { s: 6, under: [4, 2] }, { s: 7, under: [4, 2] }, { s: 3, under: [1, -1] }];
+  const lines = [['dièses', ...chords, '|', { s: 4, kind: 'half', under: [2, 0] }, { s: 6, kind: 'half', under: [4] }, '|', { s: 5, kind: 'whole', under: [3, 0] }], ['dièses', 5, 6, 7, 5, '|', ...chords]];
+  for (const small of [.5, .55, .6, .65]) {
+    const { image, at } = draw(lines, { small, thin: true }), r = readSheet(image);
+    assert.deepEqual(r.staves.map(s => s.notes.map(n => n.step)), at);
+    assert.deepEqual(r.staves[0].notes.map(n => (n.under ?? []).map(u => u.step)), lines[0].filter(n => n.s).map(n => n.under));
+    assert.deepEqual(r.staves[0].notes.map(n => n.ticks), [24, 24, 24, 24, 48, 48, 96]);
+    assert.deepEqual([r.sharps, r.staves.map(s => s.bars.length)], [2, [2, 1]]);
+  }
+});
+
 test('une portée qui passe de la clé de fa à la clé de sol se lit en deux morceaux', () => {
   const { staves } = readSheet(draw([['fa', 4, 5, 6, 5, 'sol', '|', 7, 6, 5, 6, '|', 7, 7]]).image);
   assert.deepEqual(staves.map(s => [s.clef, s.notes.map(n => n.step)]), [['fa', [4, 5, 6, 5]], ['sol', [7, 6, 5, 6, 7, 7]]]);

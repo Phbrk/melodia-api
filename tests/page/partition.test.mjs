@@ -94,6 +94,22 @@ test('un PDF de plusieurs pages se lit à la suite, depuis un autre site', async
   assert.deepEqual(read, { seen: [[0, 3], [1, 3], [2, 3], [3, 3]], tall: true, notes: [[5, 5, 6, 6, 7, 7, 7, 7], [4, 4, 5, 5], [6, 6, 6, 6]], below: true });
 });
 
+test('plusieurs images se lisent à la suite, dans l’ordre de leurs noms', async () => {
+  const pages = [[[4, 4, 5, 5]], [[7, 7, 6, 6]], [[5, 5, 5, 6]]].map(lines => { const { data, w, h } = draw(lines).image; return { data: Buffer.from(data).toString('base64'), w, h }; });
+  const read = await page.evaluate(async ({ pages, port }) => {
+    const { readSheetPhoto } = await import(`http://127.0.0.1:${port}/js/sheet-photo.js`), seen = [];
+    const files = await Promise.all(pages.map(async ({ data, w, h }, i) => {
+      const c = new OffscreenCanvas(w, h), g = c.getContext('2d'), px = g.createImageData(w, h);
+      [...atob(data)].forEach((v, k) => { v = v.charCodeAt(0); px.data.set([v, v, v, 255], k * 4); });
+      g.putImageData(px, 0, 0);
+      return new File([await c.convertToBlob()], `page ${[10, 1, 2][i]}.png`, { type: 'image/png' });
+    }));
+    const { staves } = await readSheetPhoto(files, { onPage: (n, all) => seen.push([n, all]) });
+    return { seen, notes: staves.map(s => s.notes.map(n => n.step)) };
+  }, { pages, port: own });
+  assert.deepEqual(read, { seen: [[0, 3], [1, 3], [2, 3], [3, 3]], notes: [[7, 7, 6, 6], [5, 5, 5, 6], [4, 4, 5, 5]] });
+});
+
 test('un PDF abîmé donne une erreur, sans bloquer la suite', async () => {
   const message = await page.evaluate(async port => {
     const { readSheetPhoto } = await import(`http://127.0.0.1:${port}/js/sheet-photo.js`);
