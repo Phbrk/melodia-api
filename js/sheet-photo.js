@@ -56,32 +56,42 @@ async function read(g) {
   } finally { worker.terminate(); URL.revokeObjectURL(url); }
 }
 
-async function readPdf(file, onPage) {
+/** Les pages d'un fichier, à dessiner une par une : {pages: [() => dessin], close}. */
+async function pagesOf(file) {
+  if (!await isPdf(file)) return { pages: [() => drawPhoto(file)], close() {} };
   const task = await openPdf(file);
   try {
-    const doc = await task.promise, pages = [];
-    let next = 1, done = 0;
-    onPage?.(0, doc.numPages);
+    const doc = await task.promise;
+    return { pages: Array.from({ length: doc.numPages }, (_, i) => () => drawPage(doc, i + 1)), close: () => task.destroy() };
+  } catch (e) { await task.destroy(); throw e; }
+}
+
+/** Les fichiers dans l'ordre de leurs noms, page 2 avant page 10 : un téléphone les donne souvent dans le désordre. */
+const inOrder = files => [...files].sort((a, b) => (a.name ?? '').localeCompare(b.name ?? '', undefined, { numeric: true }));
+
+/**
+ * Lit une image ou un PDF, dont toutes les pages à la suite. `files` : un fichier, ou plusieurs, lus dans l'ordre de leurs noms.
+ * Rend une promesse de {image, staves, sharps, meter}, décrits dans `omr.js`.
+ * Une portée donne `y(x)`, sa ligne du bas. `onPage(lues, total)` suit la lecture d'un PDF ou de plusieurs fichiers.
+ */
+export async function readSheetPhoto(files, { onPage } = {}) {
+  const list = files instanceof Blob ? [files] : inOrder(files), open = [], found = [];
+  try {
+    for (const file of list) open.push(await pagesOf(file));
+    const pages = open.flatMap(o => o.pages), told = pages.length > 1 || await isPdf(list[0]);
+    let next = 0, done = 0;
+    if (told) onPage?.(0, pages.length);
     const line = async () => {
-      while (next <= doc.numPages) {
-        const n = next++;
-        pages[n - 1] = await read(await drawPage(doc, n));
-        onPage?.(++done, doc.numPages);
+      while (next < pages.length) {
+        const i = next++;
+        found[i] = await read(await pages[i]());
+        if (told) onPage?.(++done, pages.length);
       }
     };
     await Promise.all(Array.from({ length: TOGETHER }, line));
-    // Une page de garde ou de texte n'a pas de portée.
-    const music = pages.filter(p => p.staves.length);
-    return joinPages(music.length ? music : pages.slice(0, 1));
-  } finally { await task.destroy(); }
-}
-
-/**
- * Lit une image ou un PDF, dont toutes les pages à la suite. Rend une promesse de {image, staves, sharps, meter}, décrits dans `omr.js`.
- * Une portée donne `y(x)`, sa ligne du bas. `onPage(lues, total)` suit la lecture d'un PDF.
- */
-export async function readSheetPhoto(file, { onPage } = {}) {
-  const r = await isPdf(file) ? await readPdf(file, onPage) : await read(await drawPhoto(file));
+  } finally { await Promise.all(open.map(o => o.close())); }
+  // Une page de garde ou de texte n'a pas de portée.
+  const music = found.filter(p => p.staves.length), r = joinPages(music.length ? music : found.slice(0, 1));
   for (const s of r.staves) s.y = x => s.ys[Math.max(0, Math.min(s.ys.length - 1, Math.round(x / 8)))];
   return r;
 }
