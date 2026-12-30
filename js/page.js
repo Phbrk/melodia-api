@@ -1,6 +1,7 @@
 // La page d'essai : écouter, voir la partition, la jouer, l'emporter.
 import { analyzeInBackground, listen, readFile } from './browser.js';
 import { createEditor, spokenNote } from './editor.js';
+import { createExample } from './example.js';
 import { HARPS, meterText, toAbc, toHarpTab, toMidi, toMusicXML, toPdf, VERSION } from './melodia.js';
 import { playSign } from './sign.js';
 
@@ -9,6 +10,10 @@ let mic = null, clock = null;
 const tab = () => { $('tablature').textContent = toHarpTab(editor.song, $('harmonica').value || null); }, editor = createEditor($('partition'), { onChange: tab });
 
 $('harmonica').innerHTML = `<option value="">la mieux adaptée</option>${HARPS.map(k => `<option>${k}</option>`).join('')}`;
+
+// L'adresse n'est pas écrite en entier, pour ne pas la donner aux robots à spam.
+const ADDRESS = ['contact', 'phbrk.fr'].join('@'), about = () => [`Trouvé : ${$('infos').textContent || 'rien'}`, '---', `Melodia, version ${VERSION}`, navigator.userAgent];
+const example = createExample($('exemple'), { address: ADDRESS, about });
 
 const say = text => { $('etat').textContent = text; };
 const level = v => $('niveau').style.setProperty('--volume', v.toFixed(2));
@@ -54,6 +59,8 @@ $('fichier').onchange = async e => {
 
 async function write({ channels, rate }, title) {
   $('ecouter').disabled = true;
+  example.close();
+  $('infos').textContent = '';
   say('La mélodie s\'écrit…');
   try {
     const found = await analyzeInBackground(channels, rate, { title });
@@ -67,13 +74,14 @@ async function write({ channels, rate }, title) {
       editor.open(found);
     }
   } catch { say("L'analyse a échoué. Essaie avec un passage plus court."); }
+  example.open(channels, rate, title);
   $('ecouter').disabled = false;
 }
 
 const keyText = ({ tonic, minor, fifths }) => `${spokenNote(60 + tonic, fifths)} ${minor ? 'mineur' : 'majeur'}`;
 
 $('harmonica').onchange = tab;
-$('titre').oninput = () => { editor.song.title = $('titre').value; tab(); };
+$('titre').oninput = () => { editor.song.title = $('titre').value; example.rename($('titre').value); tab(); };
 $('copier').onclick = async () => {
   try { await navigator.clipboard.writeText($('tablature').textContent); $('copier').textContent = 'Copié'; } catch { $('copier').textContent = 'Copie refusée'; }
   setTimeout(() => { $('copier').textContent = 'Copier pour Harpsistant'; }, 2000);
@@ -88,9 +96,9 @@ for (const button of document.querySelectorAll('[data-format]')) button.onclick 
   setTimeout(() => URL.revokeObjectURL(a.href), 60000);
 };
 
-// Pied de page. L'adresse n'est pas écrite en entier, pour ne pas la donner aux robots à spam.
+// Pied de page.
 $('ecrire').removeAttribute('target');
-$('ecrire').href = `mailto:${['contact', 'phbrk.fr'].join('@')}?subject=${encodeURIComponent('Melodia : aide, bug ou idée')}&body=${encodeURIComponent(['', '', '', '---', `Melodia, version ${VERSION}`, navigator.userAgent].join('\r\n'))}`;
+$('ecrire').href = `mailto:${ADDRESS}?subject=${encodeURIComponent('Melodia : aide, bug ou idée')}&body=${encodeURIComponent(['', '', '', '---', `Melodia, version ${VERSION}`, navigator.userAgent].join('\r\n'))}`;
 playSign(document.querySelector('.sign svg'), document.querySelector('.sign canvas'));
 
 // Au prochain passage, la page marche hors ligne et ses fichiers sont toujours de la même version.
