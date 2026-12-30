@@ -227,6 +227,60 @@ test('les fichiers se téléchargent, dans la vue choisie', async () => {
   }
 });
 
+// Un partage de téléphone simulé : il garde ce qu'on lui donne, ou refuse avec l'erreur demandée.
+const sharing = error => page.evaluate(error => {
+  navigator.canShare = () => true;
+  navigator.share = async d => {
+    if (error) throw new DOMException('', error);
+    window.shared = { text: d.text, files: await Promise.all(d.files.map(async f => ({ name: f.name, type: f.type, size: f.size, start: (await f.text()).slice(0, 4) }))) };
+  };
+}, error);
+const mails = () => page.evaluate(() => { document.addEventListener('click', e => { const a = e.target.closest('a'); if (a?.href.startsWith('mailto:')) { e.preventDefault(); window.mail = decodeURIComponent(a.href); } }, true); HTMLAnchorElement.prototype.click = function () { document.body.append(this); this.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true })); }; });
+const said = () => page.textContent('#exemple [role="status"]');
+const long = { name: 'long.wav', mimeType: 'audio/wav', buffer: toWav(perform([...TUNE, ...TUNE, ...TUNE, ...TUNE, ...TUNE])) };      // 40 s
+
+test('un exemple mal reconnu se partage : 30 s de son, la partition, la remarque', async () => {
+  assert.equal(await page.isVisible('#exemple'), false);
+  await page.setInputFiles('#fichier', long);
+  await page.waitForSelector('#exemple:not([hidden])');
+  await sharing();
+  await page.locator('[name="debut"]').fill('5');
+  assert.equal(await page.textContent('#exemple output'), '0:05 à 0:35');
+  await page.waitForFunction(() => Math.abs(document.querySelector('#exemple audio').duration - 30) < .1);
+  await page.setInputFiles('[name="partition"]', { name: 'vraie.mid', mimeType: 'audio/midi', buffer: Buffer.from('MThd') });
+  assert.equal(await page.textContent('.joint'), 'vraie.mid');
+  await page.fill('[name="remarque"]', 'Il manque trois notes.');
+  await page.click('#exemple [type="submit"]');
+  await page.waitForFunction(() => window.shared);
+  const { text, files } = await page.evaluate(() => window.shared);
+  assert.deepEqual(files.map(f => [f.name, f.type, f.start]), [['long 0min05.wav', 'audio/wav', 'RIFF'], ['vraie.mid.txt', 'text/plain', 'MThd']]);
+  assert.equal(files[0].size, 44 + 30 * 22050 * 2);
+  assert.match(text, /contact@phbrk\.fr[^]*Il manque trois notes\.[^]*Morceau : long[^]*Extrait : 0:05 à 0:35[^]*Do majeur/);
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false);
+});
+
+test('un partage annulé n’envoie rien, un partage refusé passe par l’e-mail', async () => {
+  await open();
+  await page.waitForSelector('#exemple:not([hidden])');
+  await sharing('AbortError');
+  await page.click('#exemple [type="submit"]');
+  await page.waitForFunction(() => /Rien n'a été envoyé/.test(document.querySelector('#exemple [role="status"]').textContent));
+  await sharing('NotAllowedError');
+  await mails();
+  const [got] = await Promise.all([page.waitForEvent('download'), page.click('#exemple [type="submit"]')]);
+  assert.equal(got.suggestedFilename(), 'gamme 0min00.wav');
+  await page.waitForFunction(() => window.mail);
+  assert.match(await page.evaluate(() => window.mail), /^mailto:contact@phbrk\.fr\?subject=Melodia : exemple « gamme »[^]*Vraie partition : non jointe/);
+  assert.match(await said(), /téléchargements/);
+});
+
+test('un morceau sans mélodie trouvée peut aussi être envoyé', async () => {
+  await page.setInputFiles('#fichier', { name: 'silence.wav', mimeType: 'audio/wav', buffer: toWav(new Float32Array(66150)) });
+  await page.waitForSelector('#exemple:not([hidden])');
+  assert.equal(await page.isVisible('#resultat'), false);
+  assert.equal(await page.isDisabled('[name="debut"]'), true);
+});
+
 // Playwright ne sait pas couper le réseau de WebKit avec une page gardée.
 test('la page marche hors ligne après une première visite', { skip: safari }, async () => {
   await page.evaluate(() => navigator.serviceWorker.ready);

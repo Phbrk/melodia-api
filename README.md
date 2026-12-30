@@ -5,7 +5,7 @@ Le résultat sort en portée, en PDF à imprimer, en MIDI, en MusicXML, en texte
 Il existe aussi en version piano, à deux mains, et les autres pistes entendues restent à côté pour corriger la mélodie.
 
 Pas d'IA et pas de serveur : c'est du calcul classique, en JavaScript, qui tourne dans le navigateur du téléphone.
-L'outil entier pèse 51 ko compressé, plus 37 ko de polices, sans dépendance, et le son ne quitte pas l'appareil.
+L'outil entier pèse 51 ko compressé, plus 37 ko de polices, sans dépendance, et le son ne quitte pas l'appareil, sauf si la personne envoie elle-même un exemple.
 
 ## Essayer
 
@@ -19,6 +19,9 @@ npm start      # http://localhost:8080
 
 Le micro demande une adresse en `https` ou `localhost`. Les fichiers sont servis tels quels, sans compilation : GitHub Pages suffit.
 Après une première visite, la page marche aussi hors ligne (`sw.js`).
+
+Un morceau mal reconnu ? Sous le résultat, « Mal reconnu ? » prépare un e-mail avec 30 secondes du son, la vraie partition et une remarque (`js/example.js`).
+Sur téléphone, le partage joint les fichiers. Sur ordinateur, l'extrait est téléchargé et il reste à le joindre au message.
 
 ## L'utiliser dans une autre appli
 
