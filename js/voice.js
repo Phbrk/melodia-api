@@ -62,6 +62,6 @@ export function schedule(voice, song, { start, from, chords }) {
   const last = song.notes.at(-1)?.end ?? 0;
   if (chords) for (const c of leftHand(song)) {
     const a = timeAt(song.beats, c.at / TICKS), b = Math.min(last, timeAt(song.beats, (c.at + c.ticks) / TICKS));
-    if (b > a) c.pitches.forEach((midi, i) => place(a, b, midi, .075, i * .014));
+    if (b > a) [...c.pitches, c.third].forEach((midi, i) => place(a, b, midi, i ? .07 : .15, i * .014));   // la basse porte le morceau
   }
 }

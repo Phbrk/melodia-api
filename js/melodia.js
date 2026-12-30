@@ -6,6 +6,7 @@ import { loop } from './loop.js';
 import { agree, candidates, clean, FPS, lead, spoken, toNotes, tuning } from './melody.js';
 import { beatAt, division, quantize, TICKS, timeAt } from './quantize.js';
 import { beats, cover, meter, onsets, tempo } from './rhythm.js';
+import { restrike } from './struck.js';
 import { mixDown, normalize, RATE, resample } from './sound.js';
 
 export { toHarpTab, chooseHarp, HARPS } from './harp.js';
@@ -37,10 +38,8 @@ export function analyze(channels, rate, { title = 'Sans titre' } = {}) {
     shift = tuning(line);
     line = agree(line, Math.round(turns.seconds * FPS), shift);
   }
-  const notes = written(line, music);
-
-  let found = beats(attack.all, tempo(attack.all));
-  const steady = found.length >= 4, grid = cover(found, duration);
+  const found = beats(attack.all, tempo(attack.all)), steady = found.length >= 4, grid = cover(found, duration);
+  const notes = turns ? written(line, music) : restrike(x, written(line), line, shift, grid);
   const presence = perBeat(music, grid, shift), long = new Float32Array(grid.length - 1);
   for (const n of notes) {
     const at = beatAt(grid, n.start), i = Math.round(at);

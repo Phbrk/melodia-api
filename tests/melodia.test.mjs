@@ -155,9 +155,10 @@ test('toutes les portées ont les mêmes mesures, pleines', () => {
   assert.throws(() => staves(s, 'orgue'));
 });
 
-test('la main gauche plaque les accords et les rejoue à chaque mesure', () => {
+test('la main gauche joue la basse, la quinte et l’octave de l’accord, à chaque mesure', () => {
   const [, left] = staves(tracked(), 'piano');
-  assert.deepEqual(left.notes.map(n => [n.pitches, n.at, n.ticks]), [[[43, 47, 50], 0, 48], [[43, 47, 50], 48, 48], [[50, 54, 57, 60], 96, 48]]);
+  assert.deepEqual(left.notes.map(n => [n.pitches, n.at, n.ticks]), [[[43, 50, 55], 0, 48], [[43, 50, 55], 48, 48], [[38, 45, 50], 96, 48]]);
+  assert.deepEqual(left.notes.map(n => n.third), [59, 59, 54]);
 });
 
 test('une mesure vient d’une autre piste, le reste ne bouge pas', () => {
@@ -228,7 +229,7 @@ function readMidi(m) {
 test('le fichier MIDI relu redonne les notes, à leur place', () => {
   const [, melody, chords] = readMidi(toMidi(song()));
   assert.deepEqual(melody, song().notes.map(n => [n.midi, n.at * 40, n.ticks * 40]));
-  assert.equal(chords.length, 3 + 3 + 4);
+  assert.equal(chords.length, 3 * 4);
 });
 
 test('en MusicXML, chaque main remplit chaque mesure', () => {
@@ -296,4 +297,27 @@ test('une intro douce n’est pas effacée par un refrain fort', () => {
   const x = perform([...TUNE, ...TUNE]), half = Math.floor((.3 + TUNE.length / 2) * RATE);
   const { notes } = analyze(x.map((v, i) => i < half ? v * .3 : v), RATE);
   assert.ok(notes.length >= 2 * TUNE.length - 2, `${notes.length} notes`);
+});
+
+/** Un piano grave, pédale enfoncée : chaque note résonne sur les suivantes, et son octave sonne plus fort qu'elle. `tune` : [midi, temps]. */
+function pedal(tune, tempo = 100) {
+  const beat = 60 / tempo, x = new Float32Array(Math.ceil((tune.reduce((s, n) => s + n[1], 0) * beat + 1) * RATE));
+  let at = .3;
+  for (const [midi, beats] of tune) {
+    const from = Math.floor(at * RATE), hz = 440 * 2 ** ((midi - 69) / 12);
+    for (let i = from; i < Math.min(x.length, from + 3 * RATE); i++) {
+      const t = (i - from) / RATE, edge = Math.min(1, t / .004, (3 - t) / .5);
+      [.6, 1, .2, .3, .1, .1].forEach((a, h) => { x[i] += .2 * a * edge * Math.exp(-t * .9) * Math.sin(2 * Math.PI * hz * (h + 1) * t); });
+    }
+    at += beats * beat;
+  }
+  return x;
+}
+
+test('un piano grave garde ses notes et leur octave, même quand elles résonnent', () => {
+  const tune = Array(4).fill([[54, .5], [55, .5], [52, .5], [64, 2.5], [54, .5], [55, .5], [50, .5], [62, 2.5]]).flat();
+  const { notes } = analyze(pedal(tune), RATE);
+  let at = .3, found = 0;
+  for (const [midi, beats] of tune) { if (notes.some(n => n.midi === midi && Math.abs(n.start - at) < .1)) found++; at += beats * .6; }
+  assert.ok(found > .85 * tune.length, `${found} notes sur ${tune.length}`);
 });

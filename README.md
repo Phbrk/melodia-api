@@ -57,7 +57,7 @@ Le dossier `js/` peut aussi être copié dans l'appli, ce qui lui permet de marc
 | `measures(song, notes)` | les mesures complètes d'une piste (la mélodie sans précision), silences et liaisons compris, pour écrire un autre format |
 | `noteName(midi, fifths)`, `chordName(chord, fifths)`, `keyName(key)`, `meterText(song)` | les noms à afficher |
 
-`view` choisit la partition : `'melody'` (par défaut), `'piano'` (mélodie à droite, accords plaqués à gauche) ou `'tracks'` (toutes les pistes).
+`view` choisit la partition : `'melody'` (par défaut), `'piano'` (mélodie à droite, à gauche la basse, la quinte et l'octave de chaque accord) ou `'tracks'` (toutes les pistes).
 Les corrections rendent un nouveau morceau sans toucher à l'ancien : pour annuler, il suffit de garder le précédent.
 
 ### `js/browser.js` : ce qui dépend du navigateur
@@ -154,11 +154,12 @@ Une « voix du dessus » a existé. Elle a été retirée : sur de vraies guitar
 1. `sound.js` : une seule voie, 11 025 échantillons par seconde.
 2. `melody.js` : à chaque instant, les fréquences entendues votent pour les hauteurs dont elles peuvent être un harmonique. On suit ensuite le chemin le plus régulier, puis on le découpe en notes sans se laisser prendre au vibrato. Une note rejouée se reconnaît à la remontée de ses harmoniques. Le même suivi, tiré vers le grave, donne la voix du dessous.
 3. `loop.js` : si la ligne suivie est une voix parlée ou rappée et que la musique tourne en boucle, on garde ce qui revient à chaque tour. La voix, qui change, s'efface (principe publié sous le nom de REPET, Rafii et Pardo, 2013).
-4. `rhythm.js` : le tempo est l'intervalle auquel les attaques reviennent, et le premier temps, l'endroit où l'harmonie change et où les notes longues commencent.
-5. `harmony.js` : accords majeurs, mineurs et de septième, temps par temps, puis tonalité.
-6. `ideal.js` : une note reste si elle est nette, dans l'harmonie, sans saut isolé, et pas trop brève.
-7. `quantize.js`, `score.js`, `staff.js`, `print.js`, `harp.js` : la partition. `edit.js` : les corrections.
-8. `figures.js`, `sheet.js` : la partition avec un élément sous chaque note. `omr.js` : la lecture d'une photo (portées, têtes de notes, crochets, silences).
+4. `struck.js` : un piano grave résonne d'une note sur l'autre, et l'octave du dessus y sonne aussi fort que la note jouée. Dans ces passages seulement, on compare le son juste avant et juste après chaque demi-temps : ce qui vient d'apparaître est la note frappée.
+5. `rhythm.js` : le tempo est l'intervalle auquel les attaques reviennent, et le premier temps, l'endroit où l'harmonie change et où les notes longues commencent.
+6. `harmony.js` : accords majeurs, mineurs et de septième, temps par temps, puis tonalité.
+7. `ideal.js` : une note reste si elle est nette, dans l'harmonie, sans saut isolé, et pas trop brève.
+8. `quantize.js`, `score.js`, `staff.js`, `print.js`, `harp.js` : la partition. `edit.js` : les corrections.
+9. `figures.js`, `sheet.js` : la partition avec un élément sous chaque note. `omr.js` : la lecture d'une photo (portées, têtes de notes, crochets, silences).
 
 C'est une écriture originale, à partir de principes publiés. Elle ne contient pas de code de l'extension MELODIA de l'université Pompeu Fabra, un autre outil du même nom.
 
@@ -202,7 +203,7 @@ Le résultat est un brouillon à corriger.
 Premier essai sur deux vrais disques, sans partition de référence : un thème joué par un instrument bien en avant ressort proprement, et sa reprise s'écrit presque comme la première fois.
 En revanche, une voix d'homme devant des accords tenus n'est pas suivie : l'outil écrit les accords à sa place.
 Sur un morceau de rap, la voix s'efface et la petite mélodie de synthé qui tourne derrière ressort à chaque tour. Il faut que la boucle passe au moins trois fois.
-Sur une ballade au piano et chantée, dont une partition est publiée, 65 % des notes du dessus sont retrouvées, à l'octave près, mais une note écrite sur deux est en trop ou fausse : les notes tenues du piano se mélangent à la mélodie.
+Sur une ballade au piano et chantée, dont une partition est publiée, l'intro au piano est retrouvée à 71 %, à la bonne octave (46 % sans `struck.js`, réglé sur ce morceau). Ensuite, quand le chant et le groupe entrent, 68 % des notes du dessus sont retrouvées, à l'octave près, et près de deux notes écrites sur trois sont en trop ou fausses.
 Une mélodie noyée dans des instruments de même registre et de même force, comme au piano, est la limite de la méthode.
 
 ## Développement
