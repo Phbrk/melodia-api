@@ -268,3 +268,32 @@ test('une note muette reste sur la partition, mais ne s’exporte pas', () => {
   assert.equal(changeNote(quiet, 1, 1).notes[1].muted, true);
   assert.equal(toAbc(muteNote(quiet, 1)), toAbc(s));
 });
+
+/** Une voix qui ne tient aucune note, différente à chaque instant, par-dessus `x`. */
+function rap(x, loud = .6) {
+  let phase = 0, seed = 7;
+  const random = () => (seed = seed * 16807 % 2147483647) / 2147483647, out = Float32Array.from(x);
+  for (let i = 0, from = 50, to = 55, long = 1, at = 0; i < x.length; i++, at++) {
+    if (at >= long) { from = 48 + 12 * random(); to = from + (random() < .5 ? -7 : 7); long = RATE * (.25 + .2 * random()); at = 0; }
+    phase += 2 * Math.PI * 440 * 2 ** ((from + (to - from) * at / long - 69) / 12) / RATE;
+    const edge = Math.min(1, at / 400, (long - at) / 400);
+    for (let h = 1; h <= 8; h++) out[i] += loud * edge * Math.sin(h * phase) / h ** .8;
+  }
+  return out;
+}
+
+test('une voix qui rappe s’efface quand la musique tourne en boucle', () => {
+  const riff = [[74, 1], [72, 1], [69, 1], [67, 1], [65, 2], [69, 2]], turns = Array(6).fill(riff).flat();
+  const music = perform(turns, { bass: [38, 41] }), heard = analyze(rap(music), RATE), plain = analyze(music, RATE);
+  const rate = s => turns.filter((n, i) => { const at = .3 + turns.slice(0, i).reduce((t, m) => t + m[1], 0) / 2; return s.some(o => o.midi === n[0] && Math.abs(o.start - at) < .1); }).length / turns.length;
+  assert.equal(plain.tracks.some(t => t.id === 'voice'), false);
+  assert.ok(rate(plain.notes) > .95);
+  assert.ok(heard.tracks.some(t => t.id === 'voice'));
+  assert.ok(rate(heard.notes) > .8, `notes retrouvées : ${rate(heard.notes)}`);
+});
+
+test('une intro douce n’est pas effacée par un refrain fort', () => {
+  const x = perform([...TUNE, ...TUNE]), half = Math.floor((.3 + TUNE.length / 2) * RATE);
+  const { notes } = analyze(x.map((v, i) => i < half ? v * .3 : v), RATE);
+  assert.ok(notes.length >= 2 * TUNE.length - 2, `${notes.length} notes`);
+});

@@ -110,7 +110,7 @@ export function leftHand(song) {
   return out;
 }
 
-export const TRACK_NAMES = { melody: 'Mélodie', detail: 'Tout le détail', low: 'Voix du dessous', bass: 'Basse', left: 'Main gauche' };
+export const TRACK_NAMES = { melody: 'Mélodie', detail: 'Tout le détail', low: 'Voix du dessous', bass: 'Basse', voice: 'Voix', left: 'Main gauche' };
 
 /**
  * Les portées d'une présentation : [{id, name, clef, notes, chords}].

@@ -142,6 +142,7 @@ editor.open(song);                                    // le morceau rendu par l'
 
 `notes` est une mélodie à peine simplifiée : les notes les plus douteuses n'y sont pas (`ideal.js`). Aucune note n'est inventée.
 `tracks` sert à corriger : `detail`, la même mélodie avec tout ce qui a été entendu ; `low`, la voix du dessous ; `bass`, la basse, temps par temps, dont l'octave est de convention.
+Quand une voix parle ou rappe sur une musique en boucle, `notes` suit la musique, et une piste de plus, `voice`, garde ce que fait la voix.
 Ce sont des registres et non des instruments : sans IA, un mélange déjà enregistré ne se sépare pas instrument par instrument.
 Une « voix du dessus » a existé. Elle a été retirée : sur de vraies guitares, 6 de ses notes sur 10 n'étaient jouées par personne.
 
@@ -149,11 +150,12 @@ Une « voix du dessus » a existé. Elle a été retirée : sur de vraies guitar
 
 1. `sound.js` : une seule voie, 11 025 échantillons par seconde.
 2. `melody.js` : à chaque instant, les fréquences entendues votent pour les hauteurs dont elles peuvent être un harmonique. On suit ensuite le chemin le plus régulier, puis on le découpe en notes sans se laisser prendre au vibrato. Une note rejouée se reconnaît à la remontée de ses harmoniques. Le même suivi, tiré vers le grave, donne la voix du dessous.
-3. `rhythm.js` : le tempo est l'intervalle auquel les attaques reviennent, et le premier temps, l'endroit où l'harmonie change et où les notes longues commencent.
-4. `harmony.js` : accords majeurs, mineurs et de septième, temps par temps, puis tonalité.
-5. `ideal.js` : une note reste si elle est nette, dans l'harmonie, sans saut isolé, et pas trop brève.
-6. `quantize.js`, `score.js`, `staff.js`, `print.js`, `harp.js` : la partition. `edit.js` : les corrections.
-7. `figures.js`, `sheet.js` : la partition avec un élément sous chaque note. `omr.js` : la lecture d'une photo (portées, têtes de notes, crochets, silences).
+3. `loop.js` : si la ligne suivie est une voix parlée ou rappée et que la musique tourne en boucle, on garde ce qui revient à chaque tour. La voix, qui change, s'efface (principe publié sous le nom de REPET, Rafii et Pardo, 2013).
+4. `rhythm.js` : le tempo est l'intervalle auquel les attaques reviennent, et le premier temps, l'endroit où l'harmonie change et où les notes longues commencent.
+5. `harmony.js` : accords majeurs, mineurs et de septième, temps par temps, puis tonalité.
+6. `ideal.js` : une note reste si elle est nette, dans l'harmonie, sans saut isolé, et pas trop brève.
+7. `quantize.js`, `score.js`, `staff.js`, `print.js`, `harp.js` : la partition. `edit.js` : les corrections.
+8. `figures.js`, `sheet.js` : la partition avec un élément sous chaque note. `omr.js` : la lecture d'une photo (portées, têtes de notes, crochets, silences).
 
 C'est une écriture originale, à partir de principes publiés. Elle ne contient pas de code de l'extension MELODIA de l'université Pompeu Fabra, un autre outil du même nom.
 
@@ -196,6 +198,8 @@ Le résultat est un brouillon à corriger.
 
 Premier essai sur deux vrais disques, sans partition de référence : un thème joué par un instrument bien en avant ressort proprement, et sa reprise s'écrit presque comme la première fois.
 En revanche, une voix d'homme devant des accords tenus n'est pas suivie : l'outil écrit les accords à sa place.
+Sur un morceau de rap, la voix s'efface et la petite mélodie de synthé qui tourne derrière ressort à chaque tour. Il faut que la boucle passe au moins trois fois.
+Sur une ballade au piano et chantée, dont une partition est publiée, 65 % des notes du dessus sont retrouvées, à l'octave près, mais une note écrite sur deux est en trop ou fausse : les notes tenues du piano se mélangent à la mélodie.
 Une mélodie noyée dans des instruments de même registre et de même force, comme au piano, est la limite de la méthode.
 
 ## Développement

@@ -55,3 +55,23 @@ export function peaks(mag, from, to, floor) {
   }
   return out;
 }
+
+/** Prépare la transformée d'un signal complexe de `size` points, faite sur place : (re, im). En échangeant les deux, on revient au signal. */
+export function createFourier(size) {
+  const bits = Math.log2(size), swap = Uint32Array.from({ length: size }, (_, i) => { let r = 0; for (let b = 0; b < bits; b++) r |= (i >> b & 1) << (bits - 1 - b); return r; });
+  const cos = Float64Array.from({ length: size / 2 }, (_, i) => Math.cos(2 * Math.PI * i / size)), sin = Float64Array.from({ length: size / 2 }, (_, i) => -Math.sin(2 * Math.PI * i / size));
+  return (re, im) => {
+    for (let i = 0; i < size; i++) { const j = swap[i]; if (j > i) { [re[i], re[j]] = [re[j], re[i]]; [im[i], im[j]] = [im[j], im[i]]; } }
+    for (let n = 2; n <= size; n <<= 1) {
+      const step = size / n, m = n >> 1;
+      for (let k = 0; k < m; k++) {
+        const c = cos[k * step], s = sin[k * step];
+        for (let i = k; i < size; i += n) {
+          const j = i + m, r = re[j] * c - im[j] * s, q = re[j] * s + im[j] * c;
+          re[j] = re[i] - r; im[j] = im[i] - q;
+          re[i] += r; im[i] += q;
+        }
+      }
+    }
+  };
+}
