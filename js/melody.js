@@ -14,8 +14,11 @@ const BINS = (HIGH - LOW) * FINE + 1;
 const midiOf = hz => 69 + 12 * Math.log2(hz / 440);
 export const hzOf = midi => 440 * 2 ** ((midi - 69) / 12);
 
-/** Les hauteurs plausibles de chaque trame : {pitch, force}, `KEPT` par trame, et le volume de la trame. */
-export function candidates(x) {
+/**
+ * Les hauteurs plausibles de chaque trame : {pitch, force}, `KEPT` par trame, et le volume de la trame.
+ * `pure` : l'avantage donné au son le plus fort au-dessus des graves. Sans lui, un synthé très pur, sans harmoniques, perd face aux accords.
+ */
+export function candidates(x, { pure = 0 } = {}) {
   const count = Math.floor(x.length / HOP), spectrum = createSpectrum(SIZE, SPAN), mag = new Float32Array(SIZE / 2 + 1);
   const pitch = new Float32Array(count * KEPT), force = new Float32Array(count * KEPT), loud = new Float32Array(count);
   const vote = new Float32Array(BINS + 2 * FINE), shape = Array.from({ length: 2 * FINE + 1 }, (_, i) => Math.cos((i - FINE) / FINE * Math.PI / 2) ** 2);
@@ -29,13 +32,15 @@ export function candidates(x) {
     if (top < 1e-4) continue;
     vote.fill(0);
     const found = peaks(mag, from, to, top * .0025);
+    let clear = 1e-9;
+    if (pure) for (let i = 0; i < found.length; i += 2) if (found[i] * RATE / SIZE > 250) clear = Math.max(clear, found[i + 1]);
     for (let i = 0; i < found.length; i += 2) {
       const midi = midiOf(found[i] * RATE / SIZE), weight = (found[i + 1] / top) ** .52;
       for (let h = 0; h < HARMONICS; h++) {
         const at = (midi - shift[h] - LOW) * FINE + FINE, near = Math.round(at);
         if (near < FINE) break;
         if (near > BINS + FINE - 1) continue;
-        const w = weight * fade[h];
+        const w = weight * fade[h] + (h ? 0 : pure * Math.min(1, found[i + 1] / clear));
         for (let d = -FINE; d <= FINE; d++) vote[near + d] += w * shape[d + FINE];
       }
     }
@@ -183,8 +188,8 @@ function settle(pitch, sure, shift, change = 9) {
   return out;
 }
 
-/** Les notes : {midi, start, end, sure, volume}, en secondes. `attacks` : force des attaques par trame. */
-export function toNotes(x, line, shift, attacks) {
+/** Les notes : {midi, start, end, sure, volume}, en secondes. `attacks` : force des attaques par trame. `struck` : la remontée, en décibels, qui fait une note rejouée. */
+export function toNotes(x, line, shift, attacks, struck = 9) {
   const { pitch } = line, sure = Float32Array.from(line.sure), T = pitch.length;
   // Un trou d'un vingtième de seconde n'est pas un silence.
   for (let t = 1, last = 0; t < T; t++) if (line.sure[t]) {
@@ -200,7 +205,7 @@ export function toNotes(x, line, shift, attacks) {
   }
   // Même hauteur, mais une attaque et tous les harmoniques qui remontent : la note est rejouée.
   function replayed(t, start) {
-    if (t - start < 8 || t + 8 > T || rise[t] < 9 || rise[t] <= rise[t + 1]) return false;
+    if (t - start < 8 || t + 8 > T || rise[t] < struck || rise[t] <= rise[t + 1]) return false;
     return rise[t] === Math.max(...rise.subarray(t - 3, t + 4)) && Math.max(...attacks.subarray(t - 1, t + 6)) > 1.3;
   }
   // Trop court pour être une note : une attaque prise par en dessous, donc le début de la suivante.
@@ -243,11 +248,45 @@ function lower(x, spans, shift) {
   });
 }
 
-/** Retire ce qui n'est pas la mélodie : les notes bien plus faibles et plus graves que le reste. */
+/**
+ * La ligne suivie est-elle une voix qui parle ou qui rappe ? Sa hauteur tient rarement en place, et glisse souvent sans s'arrêter.
+ * Un chant tient ses notes, et un instrument rapide saute d'une note à l'autre sans glisser.
+ */
+export function spoken({ pitch, sure }) {
+  let all = 0, still = 0, slides = 0;
+  for (let t = 8; t < pitch.length - 8; t++) {
+    if (!sure[t]) continue;
+    all++;
+    let low = Infinity, high = -Infinity;
+    for (let i = t - 8; i <= t + 8; i++) if (sure[i]) { low = Math.min(low, pitch[i]); high = Math.max(high, pitch[i]); }
+    if (high - low < .6) still++;
+    const a = pitch[t] - pitch[t - 6], b = pitch[t + 6] - pitch[t];
+    if (sure[t - 6] && sure[t + 6] && Math.abs(a) > .25 && Math.abs(b) > .25 && a * b > 0 && Math.abs(a + b) < 5) slides++;
+  }
+  return still < .42 * all && slides > .08 * all;
+}
+
+/** Quand la musique tourne en boucle (`turn` trames par tour), chaque instant prend la hauteur que la plupart des tours y entendent. */
+export function agree({ pitch, sure }, turn, shift) {
+  const out = { pitch: pitch.slice(), sure };
+  for (let t = 0; t < pitch.length; t++) {
+    if (!sure[t]) continue;
+    const votes = new Map();
+    for (let i = t - 4 * turn; i <= t + 4 * turn; i += turn) if (sure[i]) { const k = Math.round(pitch[i] - shift); votes.set(k, (votes.get(k) ?? 0) + sure[i]); }
+    out.pitch[t] = [...votes].reduce((a, b) => b[1] > a[1] ? b : a)[0] + shift;
+  }
+  return out;
+}
+
+/** Retire ce qui n'est pas la mélodie : les notes bien plus faibles que celles d'à côté, ou un peu plus faibles et bien plus graves. */
 export function clean(notes, { faint = 9.5, dim = 3.4 } = {}) {
   if (notes.length < 6) return notes;
-  const usual = quantile(notes.map(n => n.volume), .5), middle = quantile(notes.map(n => n.midi), .5);
-  const kept = notes.filter(n => n.volume > usual - faint && !(n.volume < usual - dim && n.midi < middle - 5));
+  const all = quantile(notes.map(n => n.volume), .5), middle = quantile(notes.map(n => n.midi), .5);
+  const kept = notes.filter(n => {
+    // Une intro douce se compare à elle-même, pas au refrain ; mais un presque silence reste un silence.
+    const near = notes.filter(o => Math.abs(o.start - n.start) < 8).map(o => o.volume), usual = near.length > 3 ? Math.max(all - 10, quantile(near, .5)) : all;
+    return n.volume > usual - faint && !(n.volume < usual - dim && n.midi < middle - 5);
+  });
   // Une note seule à une octave de ses voisines : l'erreur classique du suivi de hauteur.
   return kept.map((n, i) => {
     const near = [...kept.slice(Math.max(0, i - 4), i), ...kept.slice(i + 1, i + 5)].map(o => o.midi);

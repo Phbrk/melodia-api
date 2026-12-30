@@ -96,25 +96,28 @@ export function measures(song, notes = song.notes, { chords = notes === song.not
   return { bars, begin };
 }
 
-/** L'accompagnement d'une main, pour un piano : chaque accord plaqué, rejoué à chaque mesure. */
+/**
+ * L'accompagnement d'une main, pour un piano, rejoué à chaque mesure : la basse, la quinte et l'octave de l'accord, ce qu'une main attrape.
+ * `third` : la tierce, une octave plus haut. Hors de portée de la main, elle n'est pas écrite ; la lecture l'ajoute pour qu'on entende l'accord.
+ */
 export function leftHand(song) {
   const box = frame(song), out = [];
   if (box) for (const c of song.chords) {
-    const root = 41 + (c.root + 7) % 12, end = Math.min(box.end, (c.beat + c.beats) * TICKS);
+    const root = 36 + c.root % 12, end = Math.min(box.end, (c.beat + c.beats) * TICKS);
     for (let at = Math.max(box.begin, c.beat * TICKS); at < end;) {
       const next = Math.min(end, box.begin + (Math.floor((at - box.begin) / box.long) + 1) * box.long);
-      out.push({ pitches: QUALITIES[c.quality].map(d => root + d), at, ticks: next - at });
+      out.push({ pitches: [root, root + 7, root + 12], third: root + 12 + QUALITIES[c.quality][1], at, ticks: next - at });
       at = next;
     }
   }
   return out;
 }
 
-export const TRACK_NAMES = { melody: 'Mélodie', detail: 'Tout le détail', low: 'Voix du dessous', bass: 'Basse', left: 'Main gauche' };
+export const TRACK_NAMES = { melody: 'Mélodie', detail: 'Tout le détail', low: 'Voix du dessous', bass: 'Basse', voice: 'Voix', left: 'Main gauche' };
 
 /**
  * Les portées d'une présentation : [{id, name, clef, notes, chords}].
- * `view` : 'melody', la mélodie seule ; 'piano', mélodie à droite et accords à gauche ; 'tracks', toutes les pistes.
+ * `view` : 'melody', la mélodie seule ; 'piano', mélodie à droite, basse et accords à gauche ; 'tracks', toutes les pistes.
  */
 export function staves(song, view = 'melody') {
   const melody = { id: 'melody', clef: 'sol', notes: song.notes, chords: true };
@@ -224,6 +227,8 @@ export function toMidi(whole, { view = 'melody' } = {}) {
     [0, 0, [0xff, 0x51, 3, ...number(Math.round(60e6 / song.tempo * (parts === 4 ? 1 : 2 / 3)), 3)]],
     [0, 0, [0xff, 0x58, 4, parts === 4 ? size : size * 3, parts === 4 ? 2 : 3, 24, 8]],
     [0, 0, [0xff, 0x59, 2, key.fifths & 255, +key.minor]]];
-  const lines = staves(song, view === 'melody' ? 'piano' : view), tracks = [head, ...lines.map((s, i) => play(i, i ? 60 : 96, s.notes))].map(chunk);
+  const lines = staves(song, view === 'melody' ? 'piano' : view);
+  if (view === 'melody') for (const c of lines[1].notes) c.pitches.push(c.third);   // personne n'a à le jouer d'une main : l'accord est complet
+  const tracks = [head, ...lines.map((s, i) => play(i, i ? 60 : 96, s.notes))].map(chunk);
   return Uint8Array.from([0x4d, 0x54, 0x68, 0x64, ...number(6, 4), ...number(1, 2), ...number(tracks.length, 2), ...number(480, 2), ...tracks.flat()]);
 }

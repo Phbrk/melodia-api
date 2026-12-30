@@ -12,8 +12,8 @@ const TEXTS = {
       piano: 'La mélodie à droite, les accords à gauche. Touche une note de la mélodie, puis glisse-la vers le haut ou le bas.',
       tracks: 'Une mesure de la mélodie est fausse ? Touche la même mesure sur une autre piste : elle prend sa place.',
     },
-    names: { piano: { melody: 'Main droite', left: 'Main gauche' }, tracks: { melody: 'Mélodie', detail: 'Tout le détail', low: 'Voix du dessous', bass: 'Basse' } },
-    play: 'Lecture', pause: 'Pause', step: 'Pas à pas', heard: 'Piste à jouer', heardNames: { melody: 'la mélodie', detail: 'tout le détail', low: 'la voix du dessous', bass: 'la basse' },
+    names: { piano: { melody: 'Main droite', left: 'Main gauche' }, tracks: { melody: 'Mélodie', detail: 'Tout le détail', low: 'Voix du dessous', bass: 'Basse', voice: 'Voix' } },
+    play: 'Lecture', pause: 'Pause', step: 'Pas à pas', heard: 'Piste à jouer', heardNames: { melody: 'la mélodie', detail: 'tout le détail', low: 'la voix du dessous', bass: 'la basse', voice: 'la voix' },
     undo: 'Annuler', previous: 'Note précédente', next: 'Note suivante', mute: 'Muette', remove: 'Supprimer', half: '½ ton', octave: 'octave',
   },
   en: {
@@ -24,8 +24,8 @@ const TEXTS = {
       piano: 'Melody in the right hand, chords in the left. Tap a melody note, then drag it up or down.',
       tracks: 'Is a bar of the melody wrong? Tap the same bar on another track to use it instead.',
     },
-    names: { piano: { melody: 'Right hand', left: 'Left hand' }, tracks: { melody: 'Melody', detail: 'Full detail', low: 'Lower voice', bass: 'Bass' } },
-    play: 'Play', pause: 'Pause', step: 'Step by step', heard: 'Track to play', heardNames: { melody: 'the melody', detail: 'full detail', low: 'the lower voice', bass: 'the bass' },
+    names: { piano: { melody: 'Right hand', left: 'Left hand' }, tracks: { melody: 'Melody', detail: 'Full detail', low: 'Lower voice', bass: 'Bass', voice: 'Vocals' } },
+    play: 'Play', pause: 'Pause', step: 'Step by step', heard: 'Track to play', heardNames: { melody: 'the melody', detail: 'full detail', low: 'the lower voice', bass: 'the bass', voice: 'the vocals' },
     undo: 'Undo', previous: 'Previous note', next: 'Next note', mute: 'Mute', remove: 'Delete', half: '½ step', octave: 'octave',
   },
 };
@@ -63,7 +63,7 @@ const STYLE = `
 .m-editor .m-chosen { --tint: var(--chosen); }
 .m-editor .m-played { --tint: var(--played); }
 @media (max-height: 480px) and (min-width: 600px) { .m-editor .m-fix { grid-template-columns: 1fr 1fr; } }
-@media (hover: hover) { .m-editor .zone[data-note]:not(.m-held):hover, .m-editor .zone:is([data-track="detail"], [data-track="low"], [data-track="bass"]):hover { fill: color-mix(in srgb, var(--chord) 18%, transparent); } }`;
+@media (hover: hover) { .m-editor .zone[data-note]:not(.m-held):hover, .m-editor .zone:is([data-track="detail"], [data-track="low"], [data-track="bass"], [data-track="voice"]):hover { fill: color-mix(in srgb, var(--chord) 18%, transparent); } }`;
 
 const signs = text => text.replace('#', '♯').replace('b', '♭');
 /** Le nom d'une note sans son octave, dans la langue : « Fa♯ », « F♯ ». */
@@ -112,6 +112,7 @@ export function createEditor(box, { lang = 'fr', views = ['melody', 'piano', 'tr
     for (const b of root.querySelectorAll('[data-view]')) b.setAttribute('aria-pressed', b.dataset.view === view);
     $('help').textContent = T.help[view];
     $('heard').hidden = view !== 'tracks';
+    for (const o of $('heard').options) o.hidden = o.disabled = o.value !== 'melody' && !song.tracks?.some(t => t.id === o.value);
     $('undo').hidden = !before.length;
     mark();
   }
