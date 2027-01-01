@@ -795,9 +795,15 @@ export function joinPages(pages) {
   return { image: { data, w, h }, staves, sharps, meter };
 }
 
-/** Un arc qui traverse une ligne ressemble à une ronde. Mais une ronde commence sa mesure : serrée entre deux notes de la même mesure, c'est un arc. */
+/**
+ * Un arc qui traverse une ligne ressemble à une ronde. Mais une ronde commence sa mesure : serrée entre deux notes de la même mesure, c'est un arc.
+ * Par-dessus une barre de mesure, il ressemble à une blanche dont la barre, bien trop longue, serait la hampe, entre deux notes de même hauteur.
+ */
 function dropArcs(s) {
-  s.notes = s.notes.filter(n => n.kind !== 'whole' || ![-1, 1].every(side => s.notes.some(m => {
+  const long = s.notes.filter((n, i, { [i - 1]: from, [i + 1]: to }) => n.kind === 'half' && n.stem && from && from.step === to?.step && Math.abs(n.step - from.step) < 5
+    && Math.abs(n.stem.tip - s.y(n.x) + n.step * s.sp / 2) > SP * 6.5);
+  for (const { stem } of long) if (!s.bars.some(b => Math.abs(b - stem.x) < SP)) s.bars = [...s.bars, stem.x].sort((a, b) => a - b);
+  s.notes = s.notes.filter(n => !long.includes(n)).filter(n => n.kind !== 'whole' || ![-1, 1].every(side => s.notes.some(m => {
     const far = (m.x - n.x) * side;
     return m.kind !== 'whole' && far > SP && far < SP * 4 && !s.bars.some(b => (b - m.x) * (b - n.x) < 0);
   })));
@@ -833,16 +839,22 @@ function findTies(s, clean, pale, w, h, tiny) {
   const onLine = (x, y) => { const k = (s.y(x) - y) / s.sp; return k > -.3 && k < 4.3 && Math.abs(k - Math.round(k)) < (tiny ? .36 : .25); };
   // Les bouts d'un arc sont très fins, donc pâles : on les cherche aussi au seuil bas, hors des lignes.
   const ink = (x, y) => clean[y * w + x] || pale[y * w + x] && !onLine(x, y);
-  /** Ce qui se trouve à une place : 1, un trait fin dans le sens de la hauteur ; 0, du blanc ou une tache ; -1, on ne sait pas (ligne de la portée, hampe). */
-  const look = (x, y) => {
+  /** Ce qui se trouve à une place : 1, un trait fin ; 0, du blanc ou une tache ; -1, on ne sait pas (ligne de la portée, hampe). */
+  const look = (x, y, end) => {
     if (onLine(x, y)) return -1;
     if (x < 0 || x >= w || y < 1 || y >= h - 1 || !ink(x, y)) return 0;
     let up = 0, down = 0;
     while (up < SP * 2 && y - up > 0 && ink(x, y - up - 1)) up++;
     while (down < SP * 2 && y + down < h - 1 && ink(x, y + down + 1)) down++;
-    return up + down + 1 <= SP * .45 ? 1 : up + down > SP * 1.4 ? -1 : 0;
+    if (up + down + 1 <= SP * .45) return 1;
+    if (up + down > SP * 1.4) return -1;
+    // Un petit arc bien rond tombe presque droit à ses deux bouts.
+    if (!end) return 0;
+    let side = 1;
+    for (const d of [-1, 1]) for (let k = 1; k < SP * .4 && x + k * d >= 0 && x + k * d < w && ink(x + k * d, y); k++) side++;
+    return side <= SP * .32 ? 1 : 0;
   };
-  const around = (x, y) => { let best = -1; for (const d of [0, -1, 1, -2, 2]) { const v = look(x, y + d); if (v === 1) return 1; if (!d) best = v; } return best; };
+  const around = (x, y, end) => { let best = -1; for (const d of [0, -1, 1, -2, 2]) { const v = look(x, y + d, end); if (v === 1) return 1; if (!d) best = v; } return best; };
   /** L'arc qui colle le mieux à l'image entre les places `x0` et `x1`, du côté `k` (-1 : au-dessus) de la tête : la part de ses points qu'on retrouve. `open` : il continue hors de la portée. */
   const arc = (x0, x1, yOf, k, open) => {
     let best = 0;
@@ -855,7 +867,7 @@ function findTies(s, clean, pale, w, h, tiny) {
         let miss = 0;
         const step = Math.max(1, (r - l) / 36), room = Math.ceil((r - l) / step) * .3;
         for (let x = l; x <= r && miss <= room; x += step) {
-          const t = Math.abs((x - l) / wide * 2 - 1), c = Math.round(x), v = around(c, Math.round(yOf(c) + k * SP * (e + rise * (1 - t ** 2.3)))), third = Math.min(2, Math.floor((x - l) / (r - l + 1) * 3));
+          const t = Math.abs((x - l) / wide * 2 - 1), c = Math.round(x), v = around(c, Math.round(yOf(c) + k * SP * (e + rise * (1 - t ** 2.3))), t > .7), third = Math.min(2, Math.floor((x - l) / (r - l + 1) * 3));
           if (v < 0) continue;
           known[third]++; if (v) seen[third]++; else miss++;
         }
@@ -869,8 +881,8 @@ function findTies(s, clean, pale, w, h, tiny) {
   s.notes.forEach((n, i) => {
     const next = s.notes[i + 1], yOf = x => s.y(x) - n.step * s.sp / 2;
     if (next && (next.step !== n.step || next.acc !== null && next.acc !== n.acc || s.rests.some(r => r.x > n.x && r.x < next.x))) return;
-    const end = next?.x ?? s.x1 - SP * .3, scores = [-1, 1].map(k => Math.max(...(next ? [0] : [1.2, 1.6, 2]).map(open => arc(n.x, end, yOf, k, open))));
-    n.tied = (next || !tiny && end - n.x < SP * 9) && Math.max(...scores) > .7;
+    const end = next?.x ?? s.x1 - SP * .3, scores = [-1, 1].map(k => Math.max(...(next ? [0] : [1.05, 1.2, 1.6, 2]).map(open => arc(n.x, end, yOf, k, open))));
+    n.tied = (next || !tiny && end - n.x < SP * 16) && Math.max(...scores) > .7;
   });
   for (const n of s.notes) if (!n.tied) delete n.tied;
 }
