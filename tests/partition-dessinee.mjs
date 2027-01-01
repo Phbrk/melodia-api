@@ -4,7 +4,8 @@ import { resize } from '../js/omr.js';
 const SP = 16, LEFT = 60, WIDE = 800;
 /**
  * `lines` : par portée, une suite de degrés (0 : ligne du bas), '|' pour une barre, '_' pour un vide. Une note peut aussi être
- * {s, kind: 'half', dot, under: [degrés plus graves du même accord]} ou {beam: [degrés], two} ; un silence, {rest: 'half'|'whole'}.
+ * `tie` sur une note : un arc jusqu'à la suivante, ou jusqu'au bout de la portée pour la dernière.
+ * {s, kind: 'half', dot, tie, under: [degrés plus graves du même accord]} ou {beam: [degrés], two} ; un silence, {rest: 'half'|'whole'}.
  * 'fa' en tête de portée et 'sol' plus loin : des clés grossières, de la bonne taille. `small` : l'image réduite d'autant, aux lignes pâles.
  * `thin` : des lignes deux fois plus fines. 'dièses' en tête de portée : une armure de fa dièse et do dièse. kind: 'whole' : une ronde.
  */
@@ -22,7 +23,16 @@ export function draw(lines, { tilt = 0, shade = 0, small = 1, thin = false } = {
     const low = 200 + i * 220, seen = [];
     for (let k = 0; k < 5; k++) box(LEFT, low - k * SP - 1, LEFT + WIDE, low - k * SP + !thin);
     box(LEFT + WIDE - 3, low - 4 * SP, LEFT + WIDE, low);
-    let x = LEFT + 130;
+    let x = LEFT + 130, from = null;
+    // Un arc fin aux bouts et plus épais au milieu, du côté opposé à la hampe.
+    const arc = (x1, y1, end = .5) => {
+      const k = from.up ? -1 : 1, x0 = from.x + SP * .5, r = x1 - SP * end;
+      for (let a = x0; a <= r; a += .5) {
+        const t = (a - x0) / (r - x0), e = 1 - (2 * t - 1) ** 2, c = from.y + (y1 - from.y) * t + k * SP * (.75 + .6 * e);
+        for (let v = -.6 - 1.2 * e; v <= .6 + 1.2 * e; v += .5) dot(a, c + v);
+      }
+      from = null;
+    };
     for (const s of line) {
       if (s === '|') { box(x, low - 4 * SP, x + 3, low); x += 45; continue; }
       if (s === '_') { x += 50; continue; }
@@ -40,6 +50,8 @@ export function draw(lines, { tilt = 0, shade = 0, small = 1, thin = false } = {
         x += 14; continue;
       }
       const note = s.s === undefined ? { s } : s, y = low - note.s * SP / 2;
+      if (from) arc(x, y);
+      if (note.tie) from = { x, y, up: note.s >= 4 };
       oval(x, y);
       if (note.kind === 'half') oval(x, y, .3, 0);
       if (note.kind === 'whole') { for (const d of [note.s, ...note.under ?? []]) { const v = low - d * SP / 2; for (const k of [-4, 0, 4]) oval(x + k, v); oval(x, v, .3, 0); } seen.push(note.s); x += 50; continue; }
@@ -48,6 +60,7 @@ export function draw(lines, { tilt = 0, shade = 0, small = 1, thin = false } = {
       if (note.dot) box(x + 18, y - (note.s % 2 ? 3 : 11), x + 24, y + (note.s % 2 ? 3 : -5));
       seen.push(note.s); x += 50;
     }
+    if (from) arc(LEFT + WIDE, from.y, .2);
     return seen;
   });
   // Papier gris, plus sombre d'un côté si `shade`.

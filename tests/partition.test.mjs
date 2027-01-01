@@ -38,6 +38,12 @@ test('une note qui déborde sur la mesure d’après s’y prolonge, une nouvell
   assert.equal(show(cutBars(list('1 1 [ 1 1 1'), '3/4')), '0:24 1:24 | 2:24 3:24 4:24');
 });
 
+test('une note tenue remplit les mesures entières qu’elle traverse, même à la fin du morceau', () => {
+  assert.equal(show(cutBars(list('1 1 5 | 2 | 3'), '3/4')), '0:24 1:24 2:24- | 2:72- | 2:24 3:48 | 4:72');
+  assert.equal(show(cutBars(list('1 1 1 | 6'), '3/4')), '0:24 1:24 2:24 | 3:72- | 3:72');
+  assert.equal(show(cutBars(list('1 1 2 | 3'), '3/4')), '0:24 1:24 2:48 ! | 3:72');
+});
+
 test('croches reliées par temps, armure la plus simple', () => {
   const [bar] = cutBars(list('1_2 1_2 1 1_2 1_2 1_2 1_2'), '4/4');
   assert.deepEqual(beamGroups(bar.items, 0, '4/4').map(g => g.items.length), [2, 1, 2, 2]);
@@ -134,6 +140,24 @@ test('plusieurs pages se suivent, avec une seule armure', () => {
   assert.equal(both.staves[2].ys[20], low + one.image.h);
   // Le fa naturel de la deuxième page le reste : l'armure commune a un fa dièse.
   assert.deepEqual(both.staves[2].notes.map(n => [n.step, n.acc]), [[8, 0], [8, null], [5, null], [8, null]]);
+});
+
+const tie = (s, more) => ({ s, tie: true, ...more }), read = lines => how => readSheet(draw(lines, how).image).staves.map(s => s.notes.map(n => n.step + (n.tied ? '_' : '')).join(' ')).join(' / ');
+const LOOKS = [{}, { tilt: .012, shade: .35 }, { small: .55, thin: true }];
+
+test('une liaison entre deux notes de même hauteur les joint, même par-dessus une barre', () => {
+  const ties = read([[5, tie(8), tie(8), 8, '|', tie(6), 6, tie(2), 2], [5, 5, 5, tie(8), '|', tie(8, { kind: 'half' }), '|', 8, 5]]);
+  for (const how of LOOKS) assert.equal(ties(how), '5 8_ 8_ 8 6_ 6 2_ 2 / 5 5 5 8_ 8_ 8 5', JSON.stringify(how));
+});
+
+test('une liaison au bout de la portée continue sur la suivante', () => {
+  const ends = read([[5, 6, 7, 5, '|', 5, 6, 7, '_', '_', '_', tie(8)], [8, 5, 6, '|', 6, 5, 5, '_', '_', '_', '_', 5]]);
+  for (const how of LOOKS) assert.equal(ends(how), '5 6 7 5 5 6 7 8_ / 8 5 6 6 5 5 5', JSON.stringify(how));
+});
+
+test('un arc entre deux hauteurs différentes, ou aucune liaison : rien n’est joint', () => {
+  const slurs = read([[tie(5), 6, tie(7), 5, 3, '|', 5, 5, 8, 8], TUNE[0]]);
+  for (const how of [...LOOKS, { small: .25 }]) assert.ok(!slurs(how).includes('_'), JSON.stringify(how));
 });
 
 test('une page blanche ne donne aucune note', () => {
