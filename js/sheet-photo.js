@@ -66,6 +66,20 @@ async function pagesOf(file) {
   } catch (e) { await task.destroy(); throw e; }
 }
 
+/** Les fichiers texte joints à un PDF, comme ceux de `sheetPdf` : une promesse de [{name, text}], vide pour tout autre fichier. */
+export async function attachedFiles(file) {
+  if (!await isPdf(file)) return [];
+  const task = await openPdf(file), out = [];
+  try {
+    const doc = await task.promise;
+    for (const [id, { filename }] of await doc.getAttachments() ?? []) {
+      const data = /\.txt$/i.test(filename) && await doc.getAttachmentContent(id);
+      if (data) out.push({ name: filename, text: new TextDecoder().decode(data) });
+    }
+  } finally { await task.destroy(); }
+  return out;
+}
+
 /** Les fichiers dans l'ordre de leurs noms, page 2 avant page 10 : un téléphone les donne souvent dans le désordre. */
 const inOrder = files => [...files].sort((a, b) => (a.name ?? '').localeCompare(b.name ?? '', undefined, { numeric: true }));
 

@@ -88,6 +88,21 @@ const sheet = showSheet(document.querySelector('#partition'), {
 - Couleurs : variables CSS `--m-ink`, `--m-line` et `--m-wrong`. Une colonne a la classe `m-column` et porte `data-index`, le rang de sa note.
 - `figureIcon(figure)` dessine une figure seule, pour un bouton. `js/figures.js` donne `FIGURES`, `figureName`, `cutBars` et le reste du calcul, sans navigateur.
 
+### `js/sheet-print.js` : la même partition, en PDF
+
+`sheetPdf({ title, lines, memo, legend, notes, meter, tempo, tail, footer, file })` rend la partition et ce qui est sous ses notes sur des pages A4 (`Uint8Array`), dans le navigateur ou avec Node. Les options sont décrites en tête de la fonction. Sans `meter`, les étiquettes se suivent sans portée.
+
+```js
+import { sheetPdf } from 'https://melodia.phbrk.fr/js/sheet-print.js';
+const pdf = sheetPdf({
+  title: 'Mon beau sapin', meter: '3/4', tempo: 100,
+  notes: [{ pitches: [67], ticks: 24, label: { text: '3', fill: [205, 222, 238] }, under: 'Mon' }, …],
+  file: { name: 'mon-appli.txt', text: '…' },         // voyage dans le PDF, en pièce jointe
+});
+```
+
+`attachedFiles(pdf)`, dans `js/sheet-photo.js`, rend une promesse de `[{ name, text }]` : les fichiers texte joints à un PDF, tels quels. Une appli peut ainsi rouvrir un PDF qu'elle a fait sans relire le dessin. Un PDF réimprimé ou photographié a perdu sa pièce jointe : il se lit alors comme une partition. Comme `toPdf`, le dessin perd les lettres des autres alphabets que le latin ; la pièce jointe les garde.
+
 ### `js/sheet-photo.js` : lire une partition en photo ou en PDF
 
 `readSheetPhoto(file)` rend une promesse de `{ image, staves, sharps, meter }` pour une partition imprimée : notes, altérations, barres, durées et silences, portée par portée (détail en tête de `readSheet`, dans `js/omr.js`). `wrongBars(staves, meter)`, dans `js/omr.js`, donne les mesures à relire. C'est du calcul classique, sans IA, sur l'appareil.
@@ -158,8 +173,8 @@ Une « voix du dessus » a existé. Elle a été retirée : sur de vraies guitar
 5. `rhythm.js` : le tempo est l'intervalle auquel les attaques reviennent, et le premier temps, l'endroit où l'harmonie change et où les notes longues commencent.
 6. `harmony.js` : accords majeurs, mineurs et de septième, temps par temps, puis tonalité.
 7. `ideal.js` : une note reste si elle est nette, dans l'harmonie, sans saut isolé, et pas trop brève.
-8. `quantize.js`, `score.js`, `staff.js`, `print.js`, `harp.js` : la partition. `edit.js` : les corrections.
-9. `figures.js`, `sheet.js` : la partition avec un élément sous chaque note. `omr.js` : la lecture d'une photo (portées, têtes de notes, crochets, silences).
+8. `quantize.js`, `score.js`, `staff.js`, `print.js`, `harp.js` : la partition. `pdf-file.js` : l'écriture d'un PDF. `edit.js` : les corrections.
+9. `figures.js`, `engrave.js`, `sheet.js`, `sheet-print.js` : la partition avec un élément sous chaque note, à l'écran et en PDF. `omr.js` : la lecture d'une photo (portées, têtes de notes, crochets, silences).
 
 C'est une écriture originale, à partir de principes publiés. Elle ne contient pas de code de l'extension MELODIA de l'université Pompeu Fabra, un autre outil du même nom.
 
