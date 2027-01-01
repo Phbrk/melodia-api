@@ -267,7 +267,8 @@ function ellipse(a, b, tilt, from, to) {
  * Lit une page. Rend {image, staves, sharps, meter} : l'image redressée, l'armure (bémols en négatif), la mesure devinée et, par portée :
  * `clef` ('sol' ou 'fa'), `lower` (reliée à la portée au-dessus : la main gauche d'un piano), `x0`, `x1`, `sp` (interligne), `y(x)` (ligne du bas), `bars` (places des barres),
  * `notes` : {x, step, acc, kind, ticks, joined, under} (step 0 : ligne du bas ; acc : 1, 0, -1 ou null ; joined : barrée avec la suivante ;
- * under, s'il y en a : les autres notes de l'accord, {step, acc}, de haut en bas),
+ * under, s'il y en a : les autres notes de l'accord, {step, acc}, de haut en bas ;
+ * tied : liée à la suivante, à la même hauteur, qui la prolonge sans se rejouer ; pour la dernière d'une portée, à la première de la portée d'après),
  * `rests` : {x, ticks}. Les durées sont en divisions d'une noire (24), comme dans `figures.js`.
  */
 export function readSheet(image) {
@@ -740,7 +741,7 @@ function read(image, fine = false, faint = fine) {
     };
   });
   const sharps = settleKeys(out);
-  for (const s of out) melodyOnly(s);
+  for (const s of out) { dropArcs(s); melodyOnly(s); findTies(s, clean, pale, w, h, space < 6); }
   const kept = out.filter(s => s.notes.length), top = kept.filter(s => s.clef === 'sol' && !s.lower), voices = top.length ? top : kept, meter = guessMeter(voices);
   settle(kept, meter);
   return { image: img, staves: kept, sharps, meter, space };
@@ -794,6 +795,14 @@ export function joinPages(pages) {
   return { image: { data, w, h }, staves, sharps, meter };
 }
 
+/** Un arc qui traverse une ligne ressemble à une ronde. Mais une ronde commence sa mesure : serrée entre deux notes de la même mesure, c'est un arc. */
+function dropArcs(s) {
+  s.notes = s.notes.filter(n => n.kind !== 'whole' || ![-1, 1].every(side => s.notes.some(m => {
+    const far = (m.x - n.x) * side;
+    return m.kind !== 'whole' && far > SP && far < SP * 4 && !s.bars.some(b => (b - m.x) * (b - n.x) < 0);
+  })));
+}
+
 /** La mélodie est en haut : d'un accord, il reste une note, celle du haut, et les autres dans son `under`. De deux voix sur la même portée, il reste celle du haut. */
 function melodyOnly(s) {
   const under = (m, n) => m.step > n.step && Math.abs(m.x - n.x) < SP * .9;
@@ -813,6 +822,57 @@ function melodyOnly(s) {
     s.notes = s.notes.filter(n => !drop.has(n)); s.rests = s.rests.filter(n => !drop.has(n));
     break;
   }
+}
+
+/**
+ * Liaisons de durée : un arc fin entre deux notes voisines de même hauteur. `tied` : la note se prolonge dans la suivante,
+ * ou, pour la dernière d'une portée, dans la première de la portée d'après. `tiny` : image minuscule,
+ * où le bord flou des lignes ressemble à un arc plat : seuls comptent les arcs bien ronds, entre deux notes de la portée.
+ */
+function findTies(s, clean, pale, w, h, tiny) {
+  const onLine = (x, y) => { const k = (s.y(x) - y) / s.sp; return k > -.3 && k < 4.3 && Math.abs(k - Math.round(k)) < (tiny ? .36 : .25); };
+  // Les bouts d'un arc sont très fins, donc pâles : on les cherche aussi au seuil bas, hors des lignes.
+  const ink = (x, y) => clean[y * w + x] || pale[y * w + x] && !onLine(x, y);
+  /** Ce qui se trouve à une place : 1, un trait fin dans le sens de la hauteur ; 0, du blanc ou une tache ; -1, on ne sait pas (ligne de la portée, hampe). */
+  const look = (x, y) => {
+    if (onLine(x, y)) return -1;
+    if (x < 0 || x >= w || y < 1 || y >= h - 1 || !ink(x, y)) return 0;
+    let up = 0, down = 0;
+    while (up < SP * 2 && y - up > 0 && ink(x, y - up - 1)) up++;
+    while (down < SP * 2 && y + down < h - 1 && ink(x, y + down + 1)) down++;
+    return up + down + 1 <= SP * .45 ? 1 : up + down > SP * 1.4 ? -1 : 0;
+  };
+  const around = (x, y) => { let best = -1; for (const d of [0, -1, 1, -2, 2]) { const v = look(x, y + d); if (v === 1) return 1; if (!d) best = v; } return best; };
+  /** L'arc qui colle le mieux à l'image entre les places `x0` et `x1`, du côté `k` (-1 : au-dessus) de la tête : la part de ses points qu'on retrouve. `open` : il continue hors de la portée. */
+  const arc = (x0, x1, yOf, k, open) => {
+    let best = 0;
+    for (const a of [.1, .35, .6, .85, 1.1, 1.35]) for (const b of open ? [0] : [.1, .35, .6, .85, 1.1, 1.35]) {
+      const l = x0 + a * SP, r = x1 - b * SP, wide = open ? (r - l) * open : r - l;
+      if (r - l < Math.max(SP * 1.1, (x1 - x0) * .4)) continue;
+      for (let e = .23; e <= 1.3; e += .12) for (let rise = tiny ? .66 : .3; rise <= 1.35; rise += .12) {
+        if (rise * SP > wide * .6 || e < .6 && a < .6) continue;
+        const seen = [0, 0, 0], known = [0, 0, 0];
+        let miss = 0;
+        const step = Math.max(1, (r - l) / 36), room = Math.ceil((r - l) / step) * .3;
+        for (let x = l; x <= r && miss <= room; x += step) {
+          const t = Math.abs((x - l) / wide * 2 - 1), c = Math.round(x), v = around(c, Math.round(yOf(c) + k * SP * (e + rise * (1 - t ** 2.3)))), third = Math.min(2, Math.floor((x - l) / (r - l + 1) * 3));
+          if (v < 0) continue;
+          known[third]++; if (v) seen[third]++; else miss++;
+        }
+        const all = known[0] + known[1] + known[2], hit = all ? (seen[0] + seen[1] + seen[2]) / all : 0;
+        if (miss > room || all * step < (r - l) * .3 || [0, 1, 2].some(q => known[q] && seen[q] < known[q] * .5) || seen.filter(Boolean).length < 2) continue;
+        if (hit > best) best = hit;
+      }
+    }
+    return best;
+  };
+  s.notes.forEach((n, i) => {
+    const next = s.notes[i + 1], yOf = x => s.y(x) - n.step * s.sp / 2;
+    if (next && (next.step !== n.step || next.acc !== null && next.acc !== n.acc || s.rests.some(r => r.x > n.x && r.x < next.x))) return;
+    const end = next?.x ?? s.x1 - SP * .3, scores = [-1, 1].map(k => Math.max(...(next ? [0] : [1.2, 1.6, 2]).map(open => arc(n.x, end, yOf, k, open))));
+    n.tied = (next || !tiny && end - n.x < SP * 9) && Math.max(...scores) > .7;
+  });
+  for (const n of s.notes) if (!n.tied) delete n.tied;
 }
 
 /** Une portée mesure par mesure : [{from, to, notes, rests, ticks}]. */

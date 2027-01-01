@@ -61,13 +61,15 @@ export function cutBars(list, meter) {
   });
   close(true);
   if (bars.length) bars.at(-1).end = true;
-  // Avec des barres écrites : une note qui déborde sur une mesure trop courte s'y prolonge.
-  if (barred) bars.forEach((b, k) => {
-    const next = bars[k + 1], last = b.parts.at(-1), over = b.ticks - size;
-    if (!next || b.end || over <= 0 || last.ticks <= over || next.ticks !== size - over) return;
+  // Avec des barres écrites : une note qui déborde sur une mesure trop courte s'y prolonge, en remplissant les mesures entières qu'elle traverse.
+  if (barred) for (let k = 0; k < bars.length; k++) {
+    const b = bars[k], next = b.end ? null : bars[k + 1], last = b.parts.at(-1), over = b.ticks - size, rest = over % size;
+    if (over <= 0 || last.ticks <= over || rest && next?.ticks !== size - rest) continue;
+    const part = ticks => ({ index: last.index, ticks, first: false, more: true }), full = Array.from({ length: (over - rest) / size }, () => ({ parts: [part(size)], ticks: size, end: false }));
     last.ticks -= over; last.more = true; b.ticks = size;
-    next.parts.unshift({ index: last.index, ticks: over, first: false, more: false }); next.ticks = size;
-  });
+    if (rest) { next.parts.unshift({ ...part(rest), more: false }); next.ticks = size; } else full.at(-1).parts[0].more = false;
+    if (full.length) { full.at(-1).end = b.end; b.end = false; bars.splice(k + 1, 0, ...full); k += full.length; }
+  }
   return bars.map((b, k) => {
     // Une levée et la fin d'une partie peuvent être plus courtes.
     const opening = !k || bars[k - 1].end, short = b.ticks < size;
