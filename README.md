@@ -174,7 +174,7 @@ Une note est juste si sa hauteur est exacte et son attaque à moins de 80 ms.
 | | Notes écrites qui sont justes | Vraies notes retrouvées | Accords justes |
 | --- | --- | --- | --- |
 | Saxophone, flûte, violon, clarinette ou trompette, devant une guitare | 84 % | 84 % | 65 % du temps |
-| Guitare, devant une autre guitare | 64 % | 74 % | 64 % du temps |
+| Guitare, devant une autre guitare | 65 % | 74 % | 64 % du temps |
 
 La tonalité est juste 3 fois sur 4. Le tempo l'est 8 fois sur 10 sur les guitares, mais une partie des temps est mal placée plus d'une fois sur deux, souvent décalée d'un demi-temps sur les morceaux syncopés, et la mesure est fausse une fois sur deux.
 Les mélodies de saxophone, flûte, etc. sont assemblées à partir de vraies notes isolées : elles sont plus régulières qu'un vrai musicien.
@@ -189,9 +189,9 @@ Les mélodies de saxophone, flûte, etc. sont assemblées à partir de vraies no
 | Chant, devant des cordes tenues dans le même registre | 76 % | 86 % |
 | Saxophone, sans batterie | 98 % | 97 % |
 | Saxophone, devant des cordes tenues | 89 % | 90 % |
-| Flûte | 93 % | 87 % |
+| Flûte | 94 % | 87 % |
 | Violon | 88 % | 82 % |
-| Piano | 55 % | 80 % |
+| Piano | 56 % | 80 % |
 | Tous | 84 % | 88 % |
 | Tous, son de téléphone simulé | 83 % | 88 % |
 
@@ -203,7 +203,7 @@ Le résultat est un brouillon à corriger.
 Premier essai sur deux vrais disques, sans partition de référence : un thème joué par un instrument bien en avant ressort proprement, et sa reprise s'écrit presque comme la première fois.
 En revanche, une voix d'homme devant des accords tenus n'est pas suivie : l'outil écrit les accords à sa place.
 Sur un morceau de rap, la voix s'efface et la petite mélodie de synthé qui tourne derrière ressort à chaque tour. Il faut que la boucle passe au moins trois fois.
-Sur une ballade au piano et chantée, dont une partition est publiée, l'intro au piano est retrouvée à 71 %, à la bonne octave (46 % sans `struck.js`, réglé sur ce morceau). Ensuite, quand le chant et le groupe entrent, 68 % des notes du dessus sont retrouvées, à l'octave près, et près de deux notes écrites sur trois sont en trop ou fausses.
+Sur une ballade au piano et chantée, dont une partition est publiée, l'intro au piano est retrouvée à 71 %, à la bonne octave (46 % sans `struck.js`, réglé sur ce morceau). Ensuite, quand le chant et le groupe entrent, 64 % des notes du dessus sont retrouvées, à l'octave près, et près de deux notes écrites sur trois sont en trop ou fausses.
 Une mélodie noyée dans des instruments de même registre et de même force, comme au piano, est la limite de la méthode.
 
 ## Développement
@@ -215,9 +215,11 @@ MOTEUR=webkit npm run test:page          # la même chose avec le moteur de Safa
 python mesures/morceaux.py dossier        # fabrique les morceaux d'essai (voir l'en-tête du fichier)
 python mesures/enregistrements.py GuitarSet TinySOL dossier   # de vrais enregistrements (idem)
 npm run mesurer -- dossier                # mesure la qualité dessus
+npm run regler -- dossier [dossier…]       # cherche de meilleurs réglages dessus
 ```
 
 Les tests se lancent à chaque pull request. Leurs sons sont fabriqués par `tests/son.mjs` : le dépôt ne contient aucun enregistrement.
+`regler` change un nombre à la fois dans une copie de `js/`, transcrit les morceaux, compare avec les vraies notes, et ne garde un changement que s'il dépasse le hasard sans abîmer une famille (guitares, autres instruments, piano, morceaux fabriqués). Les morceaux « temoin » ne servent qu'à confirmer à la fin. Avec `--ecrire`, les nombres retenus vont dans `js/`. Ce n'est pas un entraînement d'IA : ce sont une vingtaine de seuils, dont chacun a un rôle connu.
 `playwright-core` ne sert qu'à tester la page, l'outil reste sans dépendance.
 
 ## Enregistrements d'essai
