@@ -9,6 +9,7 @@
     "start": "python3 -m http.server 8080",
     "test": "node --test tests/*.test.mjs",
     "mesurer": "node mesures/mesurer.mjs",
+    "regler": "node mesures/regler.mjs",
     "test:page": "node --test tests/page/*.test.mjs"
   },
   "devDependencies": {

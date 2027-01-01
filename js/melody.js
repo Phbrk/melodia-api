@@ -170,7 +170,7 @@ function strength(x, line) {
 }
 
 /** Le demi-ton tenu à chaque trame : changer de note coûte `change`, donc un vibrato n'en change pas. */
-function settle(pitch, sure, shift, change = 9) {
+function settle(pitch, sure, shift, change = 7.5) {
   const low = LOW - 1, N = HIGH - LOW + 3, T = pitch.length, back = new Uint8Array(T * N), cost = new Float64Array(N);
   for (let t = 0; t < T; t++) {
     let top = 0;
@@ -279,7 +279,7 @@ export function agree({ pitch, sure }, turn, shift) {
 }
 
 /** Retire ce qui n'est pas la mélodie : les notes bien plus faibles que celles d'à côté, ou un peu plus faibles et bien plus graves. */
-export function clean(notes, { faint = 9.5, dim = 3.4 } = {}) {
+export function clean(notes, { faint = 8.64, dim = 2.83 } = {}) {
   if (notes.length < 6) return notes;
   const all = quantile(notes.map(n => n.volume), .5), middle = quantile(notes.map(n => n.midi), .5);
   const kept = notes.filter(n => {
