@@ -150,6 +150,13 @@ test('une liaison entre deux notes de même hauteur les joint, même par-dessus 
   for (const how of LOOKS) assert.equal(ties(how), '5 8_ 8_ 8 6_ 6 2_ 2 / 5 5 5 8_ 8_ 8 5', JSON.stringify(how));
 });
 
+test('une liaison par-dessus une barre, sous la portée, et un petit arc bien rond', () => {
+  const image = lines => readSheet(draw(lines).image).staves.map(s => [s.notes.map(n => n.step + (n.tied ? '_' : '')).join(' '), s.bars.length]);
+  assert.deepEqual(image([[5, 5, tie(1, { kind: 'half' }), '|', { s: 1, kind: 'whole' }, '|', 5, { s: 5, kind: 'half' }]]), [['5 5 1_ 1 5 5', 2]]);
+  // Le même, qui s'élève d'un interligne et demi et croise la ligne du haut.
+  for (const how of [{}, { small: .55, thin: true }]) assert.match(readSheet(draw([[5, 7, tie(6, { round: true }), { s: 6, kind: 'half' }, 5, 5]], how).image).staves[0].notes.map(n => n.step + (n.tied ? '_' : '')).join(' '), /^5 7 6_ 6 5 5$/);
+});
+
 test('une liaison au bout de la portée continue sur la suivante', () => {
   const ends = read([[5, 6, 7, 5, '|', 5, 6, 7, '_', '_', '_', tie(8)], [8, 5, 6, '|', 6, 5, 5, '_', '_', '_', '_', 5]]);
   for (const how of LOOKS) assert.equal(ends(how), '5 6 7 5 5 6 7 8_ / 8 5 6 6 5 5 5', JSON.stringify(how));

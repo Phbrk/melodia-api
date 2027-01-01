@@ -4,7 +4,7 @@ import { resize } from '../js/omr.js';
 const SP = 16, LEFT = 60, WIDE = 800;
 /**
  * `lines` : par portée, une suite de degrés (0 : ligne du bas), '|' pour une barre, '_' pour un vide. Une note peut aussi être
- * `tie` sur une note : un arc jusqu'à la suivante, ou jusqu'au bout de la portée pour la dernière.
+ * `tie` sur une note : un arc jusqu'à la suivante, ou jusqu'au bout de la portée pour la dernière ; `round` : un demi-cercle.
  * {s, kind: 'half', dot, tie, under: [degrés plus graves du même accord]} ou {beam: [degrés], two} ; un silence, {rest: 'half'|'whole'}.
  * 'fa' en tête de portée et 'sol' plus loin : des clés grossières, de la bonne taille. `small` : l'image réduite d'autant, aux lignes pâles.
  * `thin` : des lignes deux fois plus fines. 'dièses' en tête de portée : une armure de fa dièse et do dièse. kind: 'whole' : une ronde.
@@ -28,7 +28,7 @@ export function draw(lines, { tilt = 0, shade = 0, small = 1, thin = false } = {
     const arc = (x1, y1, end = .5) => {
       const k = from.up ? -1 : 1, x0 = from.x + SP * .5, r = x1 - SP * end;
       for (let a = x0; a <= r; a += .5) {
-        const t = (a - x0) / (r - x0), e = 1 - (2 * t - 1) ** 2, c = from.y + (y1 - from.y) * t + k * SP * (.75 + .6 * e);
+        const t = (a - x0) / (r - x0), e = 1 - (2 * t - 1) ** 2, c = from.y + (y1 - from.y) * t + k * SP * (from.round ? .35 + Math.sqrt(e) : .75 + .6 * e);
         for (let v = -.6 - 1.2 * e; v <= .6 + 1.2 * e; v += .5) dot(a, c + v);
       }
       from = null;
@@ -51,7 +51,7 @@ export function draw(lines, { tilt = 0, shade = 0, small = 1, thin = false } = {
       }
       const note = s.s === undefined ? { s } : s, y = low - note.s * SP / 2;
       if (from) arc(x, y);
-      if (note.tie) from = { x, y, up: note.s >= 4 };
+      if (note.tie) from = { x, y, up: note.s >= 4, round: note.round };
       oval(x, y);
       if (note.kind === 'half') oval(x, y, .3, 0);
       if (note.kind === 'whole') { for (const d of [note.s, ...note.under ?? []]) { const v = low - d * SP / 2; for (const k of [-4, 0, 4]) oval(x + k, v); oval(x, v, .3, 0); } seen.push(note.s); x += 50; continue; }
