@@ -6,6 +6,7 @@ import { join, normalize } from 'node:path';
 import { deflateSync } from 'node:zlib';
 import { after, before, test } from 'node:test';
 import { chromium, webkit } from 'playwright-core';
+import { sheetPdf } from '../../js/sheet-print.js';
 import { draw } from '../partition-dessinee.mjs';
 
 const ROOT = join(import.meta.dirname, '../..');
@@ -92,6 +93,19 @@ test('un PDF de plusieurs pages se lit à la suite, depuis un autre site', async
     return { seen, tall: image.data.length === image.w * image.h, notes: staves.map(s => s.notes.map(n => n.step)), below: staves.every((s, i) => !i || s.y(100) > staves[i - 1].y(100)) };
   }, { bytes: pdf.toString('base64'), port: own });
   assert.deepEqual(read, { seen: [[0, 3], [1, 3], [2, 3], [3, 3]], tall: true, notes: [[5, 5, 6, 6, 7, 7, 7, 7], [4, 4, 5, 5], [6, 6, 6, 6]], below: true });
+});
+
+test('le fichier joint à un PDF se retrouve tel quel, depuis un autre site ; un autre fichier n’en a pas', async () => {
+  const text = 'Titre: L’été à Kyïv 🎵\n\n4 -4\'\' | 5~\n', make = file => Buffer.from(sheetPdf({ title: 'Été', meter: '4/4', tempo: 90, notes: [{ pitches: [60], ticks: 96, label: { text: '4' } }], file })).toString('base64');
+  const other = await browser.newPage();
+  await other.goto(`http://127.0.0.1:${own}/vide`);
+  const found = await other.evaluate(async ([port, files]) => {
+    const { attachedFiles } = await import(`http://localhost:${port}/js/sheet-photo.js`), out = [];
+    for (const f of files) out.push(await attachedFiles(new File([Uint8Array.from(atob(f), c => c.charCodeAt(0))], 'x')));
+    return out;
+  }, [own, [make({ name: 'appli.txt', text }), make(null), Buffer.from('4 5 6').toString('base64')]]);
+  await other.close();
+  assert.deepEqual(found, [[{ name: 'appli.txt', text }], [], []]);
 });
 
 test('plusieurs images se lisent à la suite, dans l’ordre de leurs noms', async () => {
